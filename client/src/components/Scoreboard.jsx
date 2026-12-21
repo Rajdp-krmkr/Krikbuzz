@@ -1,0 +1,94 @@
+import { OverPills } from "./OverPills.jsx";
+
+function batterLine(batting, name) {
+  if (!name) return null;
+  const row = batting.find((b) => b.name === name);
+  return row ? `${row.runs} (${row.balls})` : "0 (0)";
+}
+
+function bowlerLine(bowling, name) {
+  if (!name) return null;
+  const row = bowling.find((b) => b.name === name);
+  return row ? `${row.wickets}/${row.runs} (${row.overs})` : "0/0 (0.0)";
+}
+
+export function Scoreboard({ match, scorecard }) {
+  const currentOverNumber = Math.floor((scorecard.legalBalls || 0) / 6) + (scorecard.legalBalls > 0 && scorecard.legalBalls % 6 === 0 ? 0 : 1);
+  const target = scorecard.target;
+  const runsNeeded = target ? Math.max(0, target - scorecard.runs) : null;
+  const maxBalls = (match?.oversLimit || 20) * 6;
+  const ballsLeft = Math.max(0, maxBalls - (scorecard.legalBalls || 0));
+  const reqRate = runsNeeded !== null && ballsLeft > 0 ? ((runsNeeded / ballsLeft) * 6).toFixed(2) : null;
+
+  return (
+    <div className="scoreboard-wrap">
+      <section className="scoreboard" aria-label="Live scoreboard">
+        <div className="scoreboard-head">
+          <span className="match-title">{match?.title || "IND vs AUS — Live T20"}</span>
+          <span className="match-venue">{match?.venue || "Wankhede Stadium, Mumbai"}</span>
+        </div>
+
+        <div className="score-row" aria-live="polite" aria-atomic="true">
+          <div className="score-main">
+            <span className="team-code">{scorecard.battingTeam || match?.battingTeam || "IND"}</span>
+            <span className="score-figure tabular">
+              {scorecard.runs}/{scorecard.wickets}
+            </span>
+            <span className="score-overs tabular">({scorecard.overs} ov)</span>
+          </div>
+
+          <div className="score-meta tabular">
+            <span>
+              CRR <strong>{Number(scorecard.runRate || 0).toFixed(2)}</strong>
+            </span>
+            {target !== null && (
+              <span>
+                Target <strong>{target}</strong>
+              </span>
+            )}
+            {reqRate !== null && (
+              <span>
+                RRR <strong>{reqRate}</strong>
+              </span>
+            )}
+          </div>
+        </div>
+
+        {runsNeeded !== null && (
+          <div className="chase-line tabular">
+            {runsNeeded === 0
+              ? `${scorecard.battingTeam || "Batting side"} won the chase`
+              : `Need ${runsNeeded} run${runsNeeded === 1 ? "" : "s"} in ${ballsLeft} ball${ballsLeft === 1 ? "" : "s"}`}
+          </div>
+        )}
+
+        {(scorecard.striker || scorecard.nonStriker || scorecard.bowler) && (
+          <div className="crease-strip">
+            <div className="crease-batters">
+              {scorecard.striker && (
+                <span className="crease-item">
+                  <span className="crease-name striker">{scorecard.striker}*</span>
+                  <span className="crease-stat tabular">{batterLine(scorecard.batting, scorecard.striker)}</span>
+                </span>
+              )}
+              {scorecard.nonStriker && (
+                <span className="crease-item">
+                  <span className="crease-name">{scorecard.nonStriker}</span>
+                  <span className="crease-stat tabular">{batterLine(scorecard.batting, scorecard.nonStriker)}</span>
+                </span>
+              )}
+            </div>
+            {scorecard.bowler && (
+              <span className="crease-item">
+                <span className="crease-name">{scorecard.bowler}</span>
+                <span className="crease-stat tabular">{bowlerLine(scorecard.bowling, scorecard.bowler)}</span>
+              </span>
+            )}
+          </div>
+        )}
+
+        <OverPills tokens={scorecard.thisOver || []} overNumber={currentOverNumber} />
+      </section>
+    </div>
+  );
+}
