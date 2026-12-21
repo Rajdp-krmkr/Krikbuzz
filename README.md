@@ -1,0 +1,113 @@
+# Krikbuzz Live
+
+A mobile-first real-time cricket match centre with sequenced WebSocket replay, over predictions, moderated fan chat, and grounded AI commentary/Q&A.
+
+Built with a flat, zero-gradient editorial scorecard UI (no AI-template styling) so it feels like a real match centre you keep open throughout an innings.
+
+## Quickstart (Local)
+
+1. Copy `.env.example` to `.env` and fill in your local values:
+   ```bash
+   cp .env.example .env
+   ```
+   Required: `JWT_SECRET`.
+   Optional for seeded logins: `ADMIN_PASSWORD`, `FAN_PASSWORD`.
+   Optional for AI (supports multiple fallback keys): `LLM_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`.
+
+2. Start Postgres 16 and Redis 7:
+   ```bash
+   docker compose up -d postgres redis
+   ```
+
+3. Install dependencies, migrate, seed, and build:
+   ```bash
+   npm install
+   npm run migrate
+   npm run seed
+   npm run build
+   ```
+
+4. Start the app:
+   ```bash
+   npm start
+   ```
+   Open `http://localhost:3000` (works in an incognito window with zero login required to watch the live `demo` match).
+
+### Multi-instance Redis pub/sub demo (G1)
+
+Run two app instances behind Redis pub/sub + Postgres:
+```bash
+docker compose --profile scale up --build
+```
+- Instance 1 (`app1`, simulator enabled): `http://localhost:3001`
+- Instance 2 (`app2`, simulator disabled, receives balls via Redis pub/sub): `http://localhost:3002`
+
+## Environment Variables
+
+See [`.env.example`](.env.example). No real secrets are committed to this repository.
+
+## Demo Logins (seeded from `.env`)
+
+- **Admin**: `admin@krikbuzz.local` / value of `ADMIN_PASSWORD` in your `.env`
+- **Fan**: `fan@krikbuzz.local` / value of `FAN_PASSWORD` in your `.env`
+
+Anyone can also sign up directly via the **Log in → Sign up** flow (always receives role `fan`).
+
+## Feature Status
+
+| ID | Requirement | Status |
+| --- | --- | --- |
+| M1 | Auth & server-enforced roles (`fan`, `admin`) | Done |
+| M2 | Live feed, sequenced balls, exact derived scorecard (legal balls only) | Done |
+| M3 | WebSocket fan-out (< 1s) + reconnect replay (`since=<seq>`) | Done |
+| M4 | Over predictions (lock at over start, 10/3/0 scoring, live leaderboard) | Done |
+| M5 | Fan chat (realtime, 5 msg/10s rate limit → 429, moderation → 422) | Done |
+| M6 | AI commentary (non-blocking) + grounded Ask the match (no invented stats) | Done |
+| M7 | Responsive mobile UI, loading/empty/error states, a11y basics, zero gradients | Done |
+| G1 | Redis pub/sub multi-instance WS hub (`docker compose --profile scale`) | Done |
+| G2 | Innings summary with 3 highlights when an innings ends | Done |
+| Bonus | PWA offline scorecard (`sw.js` network-first) | Done |
+| Bonus | Wicket push notifications (explicit opt-in button) | Done |
+| Bonus | Voice "Ask the match" (Web Speech API with text fallback) | Done |
+
+## Required API & WebSocket Contract
+
+- `GET /api/health` → `{ "status": "ok" }`
+- `POST /api/auth/signup` `{ email, password, name }` → `{ "token", "user" }`
+- `POST /api/auth/login` `{ email, password }` → `{ "token", "user" }`
+- `GET /api/matches`
+- `GET /api/matches/:id/balls?since=<seq>` → `{ "balls": [...] }`
+- `WS /ws?matchId=<id>&since=<seq>` → `{ "type": "ball", "seq": <int>, ... }`
+- `POST /api/matches/:id/predictions` `{ innings, over, bucket }` (`0-5`, `6-10`, `11+`)
+- `GET /api/matches/:id/leaderboard`
+- `POST /api/matches/:id/chat` `{ text }`
+- `POST /api/matches/:id/ask` `{ question }` → `{ "answer": "..." }`
+- `POST /api/matches/:id/simulate` (admin only)
+
+## Running Tests
+
+Unit tests (no DB required):
+```bash
+npm test
+```
+
+Full integration tests (requires Postgres running & `.env` configured):
+```bash
+KRIKBUZZ_INTEGRATION=1 npm test
+```
+
+## Walkthrough Answers
+
+1. **How does a reconnecting fan get missed balls?**
+   The client tracks its highest received `seq` and opens `/ws?matchId=demo&since=<lastSeq>`. On connect, the hub subscribes the socket and buffers live events, queries Postgres for every ball with `seq > since` in ascending order, flushes the buffer skipping any `seq` already sent, and then switches to direct live fan-out. Zero missed balls, zero duplicates.
+
+2. **How do you stop the AI from inventing stats?**
+   "Ask the match" computes a strict JSON `facts` object from stored balls first. The LLM may only phrase those facts. A post-generation guardrail (`answerFromFacts` in `server/ask.js`) extracts every number from the candidate answer and rejects the response if any number does not exist in `facts`.
+
+3. **What breaks first at 100,000 fans?**
+   A single Node.js process saturates on WebSocket fan-out CPU/memory first. Next are Postgres writes during peak chat/prediction bursts, and then external LLM rate limits/latency (which is already decoupled from the live ball path).
+
+## AI Usage Log
+
+- **Planning & scaffolding**: Used an AI coding assistant to draft the implementation plan, Express/WebSocket boilerplate, React UI components, and Vitest cases.
+- **Human review**: Reviewed every module for exact contract paths, legal-ball cricket scoring rules, transaction-safe `seq` allocation, reconnect ordering, moderation/rate-limit enforcement, and the Ask number guardrail.
