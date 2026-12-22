@@ -43,6 +43,24 @@ flowchart LR
 ### Sequence Allocation
 `insertBall` opens a transaction, locks the `matches` row (`SELECT id FROM matches WHERE id = $1 FOR UPDATE`), computes `COALESCE(MAX(seq), 0) + 1`, and inserts the row. Two concurrent writers cannot emit the same `seq`.
 
+### Realtime Events (`/ws?matchId=<id>&since=<seq>`)
+- `ball` (required contract, replayed from Postgres when `seq > since`, deduplicated against live buffer)
+- `commentary` (async AI or Hinglish fallback updating a previously delivered ball)
+- `runup` (optional spoiler-free lead-in emitted when `SIMULATOR_MODE=broadcast`)
+- `chat` (moderated, rate-limited fan chat message)
+- `leaderboard` (broadcast after each over completes and predictions are scored; clients also refresh `Your Picks`)
+- `prediction_votes` (live vote counts per bucket for the over poll bar chart)
+- `innings_summary` (1 summary sentence + 3 highlights when an innings concludes)
+
+### Client Resilience & Dead-Socket Watchdog (`client/src/socket.js`)
+- Tracks `online` / `offline` and `visibilitychange` events to pause retries offline and reconnect immediately when internet or the tab returns — no full page reload required.
+- Runs a 3s watchdog that detects half-open dead Wi-Fi sockets (no incoming WS message for `10s` while `readyState === OPEN`), flips status to `reconnecting`, and opens a fresh socket from `since=${lastSeq}`.
+- Manual **Refresh** button performs a soft sync (`GET /balls?since=`, chat, leaderboard, predictions) plus an immediate WS reconnect.
+
+### Dual Simulator Mode (`server/simulator.js`)
+- **`fixed` (default)**: Guaranteed `<= 3000 ms` cadence (`SIMULATOR_INTERVAL_MS=2800`), never blocking on LLM latency.
+- **`broadcast` (optional)**: Emits a spoiler-free `runup` lead-in, bowls the ball, waits for commentary/fallback, then pauses `POST_COMMENTARY_DELAY_MS`.
+
 ## Key Trade-offs
 
 | Decision | Trade-off |
