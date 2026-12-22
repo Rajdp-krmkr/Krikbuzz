@@ -44,14 +44,7 @@ export function Scoreboard({ match, scorecard, latestBall, runup }) {
   const reqRate = runsNeeded !== null && ballsLeft > 0 ? ((runsNeeded / ballsLeft) * 6).toFixed(2) : null;
   const latestToken = latestBadgeToken(latestBall);
   const scoreKey = `${scorecard.innings}-${scorecard.runs}-${scorecard.wickets}-${scorecard.legalBalls}`;
-  const [compact, setCompact] = useState(false);
   const [moment, setMoment] = useState(null);
-
-  useEffect(() => {
-    const onScroll = () => setCompact(window.scrollY > 140);
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
 
   useEffect(() => {
     if (!latestBall || runup) return undefined;
@@ -70,7 +63,7 @@ export function Scoreboard({ match, scorecard, latestBall, runup }) {
   }, [latestBall?.seq, latestBall?.wicket, latestBall?.runs, latestBall?.legal, runup]);
 
   return (
-    <div className={`scoreboard-wrap${compact ? " compact" : ""}`}>
+    <div className="scoreboard-wrap">
       {/* Fixed-height slot prevents layout shift when WICKET! / SIX! / FOUR! flashes */}
       <div className="moment-slot">
         {moment ? (

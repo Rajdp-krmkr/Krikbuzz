@@ -259,12 +259,13 @@ a:focus-visible {
   z-index: 20;
   background-color: var(--surface);
   border-bottom: 1px solid var(--line-strong);
+  will-change: transform;
 }
 
 .scoreboard {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 12px 14px 10px;
+  padding: 6px 14px 10px;
 }
 
 .scoreboard-head {
@@ -575,6 +576,7 @@ a:focus-visible {
   list-style: none;
   margin: 0;
   padding: 0;
+  overflow-anchor: auto;
 }
 
 .feed-item {
@@ -1159,31 +1161,6 @@ a:focus-visible {
 
 .moment-banner.four {
   background-color: var(--boundary);
-}
-
-/* Compact Sticky Header on Scroll */
-.scoreboard-wrap.compact .scoreboard {
-  padding: 8px 14px 8px;
-}
-
-.scoreboard-wrap.compact .scoreboard-head,
-.scoreboard-wrap.compact .crease-strip,
-.scoreboard-wrap.compact .chase-line {
-  display: none;
-}
-
-.scoreboard-wrap.compact .score-figure {
-  font-size: 1.55rem;
-}
-
-.scoreboard-wrap.compact .over-pills-row {
-  margin-top: 4px;
-}
-
-.scoreboard-wrap.compact .header-comm {
-  margin-top: 6px;
-  padding: 6px 10px;
-  font-size: 0.9rem;
 }
 
 /* Manhattan Runs-Per-Over Chart (flat, zero gradients) */
