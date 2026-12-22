@@ -27,7 +27,7 @@ function buildProviderChain() {
   return chain;
 }
 
-async function callOpenAICompatible({ url, apiKey, model, system, prompt, maxTokens }) {
+async function callOpenAICompatible({ url, apiKey, model, system, prompt, maxTokens, reasoningEffort }) {
   const res = await fetch(url, {
     method: "POST",
     headers: {
@@ -38,6 +38,7 @@ async function callOpenAICompatible({ url, apiKey, model, system, prompt, maxTok
       model,
       temperature: 0.4,
       max_tokens: Math.max(maxTokens, 450),
+      ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
       messages: [
         ...(system ? [{ role: "system", content: system }] : []),
         { role: "user", content: prompt },
@@ -86,6 +87,7 @@ export async function complete({ system = "", prompt, maxTokens = 120 }) {
           system,
           prompt,
           maxTokens,
+          reasoningEffort: target.model.includes("gpt-oss") ? "low" : undefined,
         });
       } else if (target.provider === "openrouter") {
         text = await callOpenAICompatible({
