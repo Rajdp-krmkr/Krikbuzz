@@ -1124,7 +1124,6 @@ a:focus-visible {
   height: 32px;
   overflow: hidden;
   background-color: var(--surface);
-  border-bottom: 1px solid var(--line);
 }
 
 .moment-banner {
