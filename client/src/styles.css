@@ -362,22 +362,30 @@ a:focus-visible {
 
 /* Latest Commentary Strip inside Sticky Header */
 .header-comm {
-  margin-top: 8px;
-  padding: 7px 10px;
+  margin-top: 10px;
+  padding: 10px 12px;
   border-top: 1px solid var(--line);
-  border-left: 3px solid var(--pitch);
-  background-color: var(--surface-alt);
+  border-left: 4px solid var(--pitch);
+  background-color: var(--pitch-soft);
   border-radius: 0 4px 4px 0;
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: 0.84rem;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.02rem;
   line-height: 1.38;
 }
 
 .header-comm-text {
   color: var(--ink);
-  font-weight: 500;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+@media (min-width: 900px) {
+  .header-comm {
+    font-size: 1.1rem;
+    padding: 10px 14px;
+  }
 }
 
 /* Layout Shell */
