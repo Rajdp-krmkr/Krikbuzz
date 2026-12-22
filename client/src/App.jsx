@@ -66,6 +66,7 @@ export function App() {
   alertsRef.current = alertsEnabled;
 
   const scorecard = useMemo(() => enrich(computeScorecard(balls), match), [balls, match]);
+  const latestBall = balls.length ? balls[balls.length - 1] : null;
 
   // Initial load (works completely logged out / in incognito).
   useEffect(() => {
@@ -249,7 +250,7 @@ export function App() {
 
       <StatusBanner loading={loading} error={loadError} socketStatus={socketStatus} />
 
-      <Scoreboard match={match} scorecard={scorecard} />
+      <Scoreboard match={match} scorecard={scorecard} latestBall={latestBall} />
 
       <nav className="desktop-tabs" role="tablist" aria-label="Match centre sections">
         {tabs.map((t) => (

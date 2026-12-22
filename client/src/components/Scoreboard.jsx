@@ -12,13 +12,29 @@ function bowlerLine(bowling, name) {
   return row ? `${row.wickets}/${row.runs} (${row.overs})` : "0/0 (0.0)";
 }
 
-export function Scoreboard({ match, scorecard }) {
+function latestBadgeToken(ball) {
+  if (!ball) return "";
+  if (!ball.legal) return ball.extraType === "no-ball" ? "Nb" : "Wd";
+  if (ball.wicket) return "W";
+  return String(ball.runs);
+}
+
+function latestBadgeClass(token) {
+  if (token === "W") return "pill wicket";
+  if (token === "6") return "pill six";
+  if (token === "4") return "pill four";
+  if (token === "Wd" || token === "Nb") return "pill extra";
+  return "pill";
+}
+
+export function Scoreboard({ match, scorecard, latestBall }) {
   const currentOverNumber = Math.floor((scorecard.legalBalls || 0) / 6) + (scorecard.legalBalls > 0 && scorecard.legalBalls % 6 === 0 ? 0 : 1);
   const target = scorecard.target;
   const runsNeeded = target ? Math.max(0, target - scorecard.runs) : null;
   const maxBalls = (match?.oversLimit || 20) * 6;
   const ballsLeft = Math.max(0, maxBalls - (scorecard.legalBalls || 0));
   const reqRate = runsNeeded !== null && ballsLeft > 0 ? ((runsNeeded / ballsLeft) * 6).toFixed(2) : null;
+  const latestToken = latestBadgeToken(latestBall);
 
   return (
     <div className="scoreboard-wrap">
@@ -88,6 +104,16 @@ export function Scoreboard({ match, scorecard }) {
         )}
 
         <OverPills tokens={scorecard.thisOver || []} overNumber={currentOverNumber} />
+
+        {latestBall && (
+          <div className="header-comm" aria-live="polite">
+            <span className={latestBadgeClass(latestToken)}>{latestToken}</span>
+            <span className="header-comm-text">
+              <strong className="tabular">{latestBall.over}.{latestBall.ballInOver}</strong>{" "}
+              {latestBall.commentary || `${latestBall.bowler} to ${latestBall.batsman}, ${latestBall.wicket ? "WICKET!" : `${latestBall.runs} run${latestBall.runs === 1 ? "" : "s"}`}.`}
+            </span>
+          </div>
+        )}
       </section>
     </div>
   );

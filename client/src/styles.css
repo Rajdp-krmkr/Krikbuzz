@@ -360,6 +360,26 @@ a:focus-visible {
   color: var(--ink-muted);
 }
 
+/* Latest Commentary Strip inside Sticky Header */
+.header-comm {
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-top: 1px solid var(--line);
+  border-left: 3px solid var(--pitch);
+  background-color: var(--surface-alt);
+  border-radius: 0 4px 4px 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.84rem;
+  line-height: 1.38;
+}
+
+.header-comm-text {
+  color: var(--ink);
+  font-weight: 500;
+}
+
 /* Layout Shell */
 .app-main {
   max-width: 1120px;

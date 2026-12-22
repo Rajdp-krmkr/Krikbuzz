@@ -2,19 +2,80 @@ import { complete, hasConfiguredLlm } from "./llm.js";
 import { computeScorecard } from "./scorecard.js";
 import { getBallsForInnings, updateBallCommentary } from "./balls.js";
 
+function pick(options, seed) {
+  return options[Math.abs(seed) % options.length];
+}
+
 export function fallbackCommentary(ball, scorecard) {
   const score = scorecard ? ` ${scorecard.runs}/${scorecard.wickets} (${scorecard.overs}).` : "";
+  const seed = Number(ball.seq || 0);
+
   if (ball.wicket) {
-    return `OUT! ${ball.bowler} gets ${ball.batsman}!${score}`;
+    return pick(
+      [
+        `OUT! ${ball.bowler} strikes! ${ball.batsman} has to walk back. What a breakthrough — stadium erupts!${score}`,
+        `Wicket! Dhamaka delivery from ${ball.bowler} and ${ball.batsman} is gone! Big moment in the game.${score}`,
+        `GONE! ${ball.bowler} gets the better of ${ball.batsman}. Kamaal ki bowling!${score}`,
+      ],
+      seed
+    );
   }
   if (!ball.legal) {
     const label = ball.extraType === "no-ball" ? "No ball" : "Wide";
-    return `${ball.bowler} to ${ball.batsman}, ${label}, ${ball.runs} run${ball.runs === 1 ? "" : "s"}.${score}`;
+    return pick(
+      [
+        `${ball.bowler} strays and it's a ${label.toLowerCase()}! Free run for the batting side.${score}`,
+        `${label} called! Pressure showing on ${ball.bowler}, ${ball.batsman} will happily take that extra.${score}`,
+      ],
+      seed
+    );
   }
-  if (ball.runs === 6) return `${ball.bowler} to ${ball.batsman}, SIX! Over the ropes.${score}`;
-  if (ball.runs === 4) return `${ball.bowler} to ${ball.batsman}, FOUR! Crisp boundary.${score}`;
-  if (ball.runs === 0) return `${ball.bowler} to ${ball.batsman}, dot ball.${score}`;
-  return `${ball.bowler} to ${ball.batsman}, ${ball.runs} run${ball.runs === 1 ? "" : "s"}.${score}`;
+  if (ball.runs === 6) {
+    return pick(
+      [
+        `SIX! Kya shot hai! ${ball.batsman} launches ${ball.bowler} straight over the ropes. Pure dhamaka!${score}`,
+        `MASSIVE SIX! ${ball.batsman} connects cleanly off ${ball.bowler} — boundary ke paar, crowd goes wild!${score}`,
+        `BOOM! ${ball.batsman} sends ${ball.bowler} sailing into the stands. Zabardast strike!${score}`,
+      ],
+      seed
+    );
+  }
+  if (ball.runs === 4) {
+    return pick(
+      [
+        `FOUR! Kadak timing from ${ball.batsman} off ${ball.bowler}. Races away to the rope!${score}`,
+        `FOUR! Wah, what a crisp shot by ${ball.batsman}! ${ball.bowler} had no answer to that one.${score}`,
+        `Cracked for FOUR! ${ball.batsman} finds the gap off ${ball.bowler}. Pure class!${score}`,
+      ],
+      seed
+    );
+  }
+  if (ball.runs === 0) {
+    return pick(
+      [
+        `Dot ball! Tight line from ${ball.bowler} to ${ball.batsman}. Pressure building nicely.${score}`,
+        `No run! Shabaash, ${ball.bowler} keeps ${ball.batsman} quiet on that one.${score}`,
+        `Good delivery by ${ball.bowler}, straight back with nothing taken. Tense stuff!${score}`,
+      ],
+      seed
+    );
+  }
+  if (ball.runs === 1) {
+    return pick(
+      [
+        `Smart single! ${ball.batsman} rotates the strike off ${ball.bowler}. Keeps the scoreboard ticking.${score}`,
+        `Quick one taken by ${ball.batsman} off ${ball.bowler}. Good running between the wickets!${score}`,
+      ],
+      seed
+    );
+  }
+  return pick(
+    [
+      `${ball.runs} runs! ${ball.batsman} works ${ball.bowler} into space and pushes hard for every run.${score}`,
+      `Lovely placement by ${ball.batsman} off ${ball.bowler} — ${ball.runs} well-run!${score}`,
+    ],
+    seed
+  );
 }
 
 export function queueCommentary({ matchId, ball, scorecard, publishEvent }) {
@@ -32,13 +93,15 @@ export function queueCommentary({ matchId, ball, scorecard, publishEvent }) {
 
       const generated = await complete({
         system:
-          "Write exactly one crisp line of live cricket commentary (max 20 words) using ONLY the ball data provided. Do not invent names, speeds, or stats.",
+          "You are an energetic, passionate Indian cricket broadcaster calling a live match. " +
+          "Write 1 to 2 lively, human sentences (max 32 words) in mostly English, naturally sprinkling 1 light Hindi cricket phrase in English script (e.g., shabaash, zabardast, kamaal, dhamaka, kadak, wah, kya shot hai, boundary ke paar). " +
+          "Bring real stadium energy. Use ONLY the provided ball data — never invent speeds, field positions, shot types you can't confirm, or extra stats.",
         prompt,
-        maxTokens: 45,
+        maxTokens: 120,
       });
 
       if (generated) {
-        text = generated.replace(/^["']|["']$/g, "").split("\n")[0].trim();
+        text = generated.replace(/^["']|["']$/g, "").replace(/\s+/g, " ").trim();
       }
     }
 

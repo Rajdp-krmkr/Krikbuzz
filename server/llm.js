@@ -36,14 +36,14 @@ async function callOpenAICompatible({ url, apiKey, model, system, prompt, maxTok
     },
     body: JSON.stringify({
       model,
-      temperature: 0.2,
-      max_tokens: Math.max(maxTokens, 320),
+      temperature: 0.4,
+      max_tokens: Math.max(maxTokens, 450),
       messages: [
         ...(system ? [{ role: "system", content: system }] : []),
         { role: "user", content: prompt },
       ],
     }),
-    signal: AbortSignal.timeout(4500),
+    signal: AbortSignal.timeout(6000),
   });
   if (!res.ok) throw new Error(`LLM HTTP ${res.status}`);
   const data = await res.json();
