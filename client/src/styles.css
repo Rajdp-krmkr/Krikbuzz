@@ -381,6 +381,12 @@ a:focus-visible {
   letter-spacing: -0.01em;
 }
 
+.comm-pending {
+  color: var(--ink-muted);
+  font-weight: 500;
+  font-style: italic;
+}
+
 @media (min-width: 900px) {
   .header-comm {
     font-size: 1.1rem;

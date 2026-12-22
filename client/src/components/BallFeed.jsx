@@ -75,7 +75,11 @@ export function BallFeed({ balls, scorecard, inningsSummary }) {
                         {ball.bowler} to {ball.batsman}
                       </div>
                       <div className="feed-comm">
-                        {ball.commentary || (ball.wicket ? "WICKET!" : ball.legal ? `${ball.runs} run${ball.runs === 1 ? "" : "s"}` : `${token} extra`)}
+                        {ball.commentary ? (
+                          ball.commentary
+                        ) : (
+                          <span className="comm-pending">Commentary incoming…</span>
+                        )}
                       </div>
                     </div>
                   </li>

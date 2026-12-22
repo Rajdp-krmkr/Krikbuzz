@@ -110,7 +110,13 @@ export function Scoreboard({ match, scorecard, latestBall }) {
             <span className={latestBadgeClass(latestToken)}>{latestToken}</span>
             <span className="header-comm-text">
               <strong className="tabular">{latestBall.over}.{latestBall.ballInOver}</strong>{" "}
-              {latestBall.commentary || `${latestBall.bowler} to ${latestBall.batsman}, ${latestBall.wicket ? "WICKET!" : `${latestBall.runs} run${latestBall.runs === 1 ? "" : "s"}`}.`}
+              {latestBall.commentary ? (
+                latestBall.commentary
+              ) : (
+                <span className="comm-pending">
+                  {latestBall.bowler} to {latestBall.batsman} — commentary incoming…
+                </span>
+              )}
             </span>
           </div>
         )}
