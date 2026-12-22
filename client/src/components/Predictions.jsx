@@ -13,9 +13,18 @@ export function Predictions({ matchId, scorecard, session, myPredictions, onPred
   const [feedback, setFeedback] = useState(null);
 
   const innings = scorecard.innings || 1;
-  // Next over open for prediction: if over 0 has no balls yet, over 0 is open; otherwise next over after current.
-  const currentOverStarted = scorecard.legalBalls > 0 || (scorecard.thisOver && scorecard.thisOver.length > 0);
-  const targetOver = currentOverStarted ? Math.floor((scorecard.legalBalls || 0) / 6) + 1 : 0;
+  // Next over open for prediction:
+  // - 0.0 (no balls yet): over 0 (Over 1)
+  // - exact over break (e.g. 1.0, legalBalls=6): over 1 (Over 2)
+  // - mid-over (e.g. 1.2): next over (over 2 / Over 3)
+  const legalBalls = scorecard.legalBalls || 0;
+  const hasAnyBall = legalBalls > 0 || (scorecard.thisOver && scorecard.thisOver.length > 0);
+  const atOverBreak = legalBalls > 0 && legalBalls % 6 === 0;
+  const targetOver = !hasAnyBall
+    ? 0
+    : atOverBreak
+    ? legalBalls / 6
+    : Math.floor(legalBalls / 6) + 1;
 
   const alreadyPicked = myPredictions.find(
     (p) => p.innings === innings && p.over === targetOver
