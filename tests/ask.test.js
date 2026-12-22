@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { answerFromFacts, numbersIn, buildFacts } from "../server/ask.js";
+import { answerFromFacts, numbersIn, buildFacts, askMatch } from "../server/ask.js";
 
 describe("ask guardrail", () => {
   it("refuses answers that invent a number", () => {
@@ -41,5 +41,20 @@ describe("ask guardrail", () => {
     expect(facts.topScorerRuns).toBe(10);
     expect(facts.fours).toBe(1);
     expect(facts.sixes).toBe(1);
+  });
+
+  it("answers 'current RR' and 'RRR' accurately from stored balls", async () => {
+    const balls = [
+      { seq: 1, innings: 1, over: 0, legal: true, runs: 6, extras: 0, wicket: false, batsman: "Rohit", bowler: "Starc" },
+      { seq: 2, innings: 2, over: 0, legal: true, runs: 2, extras: 0, wicket: false, batsman: "Head", bowler: "Bumrah" },
+    ];
+    const match = { title: "IND vs AUS", teamA: "India", teamB: "Australia", oversLimit: 20 };
+    const crr = await askMatch("current RR", balls, match);
+    expect(crr.answer).toContain("12");
+    expect(crr.answer).not.toMatch(/stored/i);
+
+    const rrr = await askMatch("what is the RRR?", balls, match);
+    expect(rrr.answer).toContain("5");
+    expect(rrr.answer).toContain("119");
   });
 });
