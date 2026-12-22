@@ -5,7 +5,12 @@ import { fileURLToPath } from "node:url";
 import { authRequired, adminRequired, signupHandler, loginHandler } from "./auth.js";
 import { getBallsSince, getMatch, listMatches, enrichScorecard } from "./balls.js";
 import { computeScorecard } from "./scorecard.js";
-import { createPrediction, getLeaderboard, getUserPredictions } from "./predictions.js";
+import {
+  createPrediction,
+  getLeaderboard,
+  getUserPredictions,
+  getPredictionCounts,
+} from "./predictions.js";
 import { getRecentChat, postChatMessage } from "./chat.js";
 import { askMatch } from "./ask.js";
 
@@ -71,7 +76,35 @@ export function createApp({ hub, simulator }) {
         over: req.body?.over,
         bucket: req.body?.bucket,
       });
-      res.status(201).json({ prediction });
+      const counts = await getPredictionCounts(
+        req.params.id,
+        prediction.innings,
+        prediction.over
+      );
+      hub.publishEvent(req.params.id, "prediction_votes", {
+        type: "prediction_votes",
+        matchId: req.params.id,
+        innings: prediction.innings,
+        over: prediction.over,
+        counts,
+      });
+      res.status(201).json({ prediction, counts });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get("/api/matches/:id/predictions/summary", async (req, res, next) => {
+    try {
+      const match = await getMatch(req.params.id);
+      if (!match) return res.status(404).json({ error: "Match not found" });
+      const innings = Number(req.query.innings ?? 1);
+      const over = Number(req.query.over ?? 0);
+      if (![1, 2].includes(innings) || !Number.isInteger(over) || over < 0) {
+        return res.status(400).json({ error: "Valid innings and over are required" });
+      }
+      const counts = await getPredictionCounts(req.params.id, innings, over);
+      res.json({ innings, over, counts });
     } catch (err) {
       next(err);
     }

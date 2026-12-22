@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../api.js";
 
 const BUCKETS = [
@@ -7,10 +7,21 @@ const BUCKETS = [
   { id: "11+", label: "11+", sub: "Big over" },
 ];
 
-export function Predictions({ matchId, scorecard, session, myPredictions, onPredicted, onRequireAuth }) {
+const EMPTY_COUNTS = { "0-5": 0, "6-10": 0, "11+": 0, total: 0 };
+
+export function Predictions({
+  matchId,
+  scorecard,
+  session,
+  myPredictions,
+  voteUpdate,
+  onPredicted,
+  onRequireAuth,
+}) {
   const [bucket, setBucket] = useState("6-10");
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState(null);
+  const [counts, setCounts] = useState(EMPTY_COUNTS);
 
   const innings = scorecard.innings || 1;
   // Next over open for prediction:
@@ -26,6 +37,30 @@ export function Predictions({ matchId, scorecard, session, myPredictions, onPred
     ? legalBalls / 6
     : Math.floor(legalBalls / 6) + 1;
 
+  // Fetch current crowd votes whenever target over changes.
+  useEffect(() => {
+    let active = true;
+    api
+      .getPredictionSummary(matchId, innings, targetOver)
+      .then((res) => {
+        if (active && res?.counts) setCounts(res.counts);
+      })
+      .catch(() => {
+        if (active) setCounts(EMPTY_COUNTS);
+      });
+    return () => {
+      active = false;
+    };
+  }, [matchId, innings, targetOver]);
+
+  // Live WebSocket updates when another fan votes for this over.
+  useEffect(() => {
+    if (!voteUpdate) return;
+    if (voteUpdate.innings === innings && voteUpdate.over === targetOver && voteUpdate.counts) {
+      setCounts(voteUpdate.counts);
+    }
+  }, [voteUpdate, innings, targetOver]);
+
   const alreadyPicked = myPredictions.find(
     (p) => p.innings === innings && p.over === targetOver
   );
@@ -39,13 +74,14 @@ export function Predictions({ matchId, scorecard, session, myPredictions, onPred
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { prediction } = await api.predict(
+      const res = await api.predict(
         matchId,
         { innings, over: targetOver, bucket },
         session.token
       );
+      if (res.counts) setCounts(res.counts);
       setFeedback({ type: "ok", text: `Locked in ${bucket} for Over ${targetOver + 1}.` });
-      onPredicted(prediction);
+      onPredicted(res.prediction);
     } catch (err) {
       setFeedback({ type: "error", text: err.message });
     } finally {
@@ -103,6 +139,30 @@ export function Predictions({ matchId, scorecard, session, myPredictions, onPred
           </button>
         </form>
       )}
+
+      <div className="vote-chart" aria-label={`Fan votes for Over ${targetOver + 1}`}>
+        <div className="vote-chart-head">
+          <span>Fan Poll · Over {targetOver + 1}</span>
+          <span className="tabular muted">
+            {counts.total} {counts.total === 1 ? "vote" : "votes"}
+          </span>
+        </div>
+        {BUCKETS.map((b) => {
+          const n = counts[b.id] || 0;
+          const pct = counts.total > 0 ? Math.round((n / counts.total) * 100) : 0;
+          return (
+            <div key={b.id} className="vote-row">
+              <span className="vote-label tabular">{b.label}</span>
+              <div className="vote-track" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${b.label} runs`}>
+                <div className="vote-fill" style={{ width: `${pct}%` }} />
+              </div>
+              <span className="vote-stat tabular">
+                {n} ({pct}%)
+              </span>
+            </div>
+          );
+        })}
+      </div>
 
       {session && myPredictions.length > 0 && (
         <div style={{ marginTop: 14 }}>

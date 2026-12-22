@@ -58,6 +58,7 @@ export function App() {
   const [chatLoading, setChatLoading] = useState(true);
   const [inningsSummary, setInningsSummary] = useState(null);
   const [runup, setRunup] = useState(null);
+  const [voteUpdate, setVoteUpdate] = useState(null);
   const [alertsEnabled, setAlertsEnabled] = useState(
     () => typeof Notification !== "undefined" && Notification.permission === "granted"
   );
@@ -177,6 +178,8 @@ export function App() {
               .then((res) => setMyPredictions(res.predictions || []))
               .catch(() => {});
           }
+        } else if (msg.type === "prediction_votes") {
+          setVoteUpdate({ innings: msg.innings, over: msg.over, counts: msg.counts });
         } else if (msg.type === "innings_summary") {
           setInningsSummary(msg);
         } else if (msg.type === "match_reset") {
@@ -294,6 +297,7 @@ export function App() {
                   scorecard={scorecard}
                   session={session}
                   myPredictions={myPredictions}
+                  voteUpdate={voteUpdate}
                   onPredicted={(p) => setMyPredictions((prev) => [p, ...prev])}
                   onRequireAuth={() => setShowAuth(true)}
                 />
@@ -323,6 +327,7 @@ export function App() {
                 scorecard={scorecard}
                 session={session}
                 myPredictions={myPredictions}
+                voteUpdate={voteUpdate}
                 onPredicted={(p) => setMyPredictions((prev) => [p, ...prev])}
                 onRequireAuth={() => setShowAuth(true)}
               />

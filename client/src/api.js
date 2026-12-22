@@ -57,6 +57,8 @@ export const api = {
   getLeaderboard: (matchId) => request(`/api/matches/${matchId}/leaderboard`),
   getMyPredictions: (matchId, token) =>
     request(`/api/matches/${matchId}/predictions/me`, { token }),
+  getPredictionSummary: (matchId, innings, over) =>
+    request(`/api/matches/${matchId}/predictions/summary?innings=${innings}&over=${over}`),
   signup: (payload) => request("/api/auth/signup", { method: "POST", body: payload }),
   login: (payload) => request("/api/auth/login", { method: "POST", body: payload }),
   predict: (matchId, payload, token) =>

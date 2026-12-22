@@ -105,6 +105,24 @@ export async function scoreOver(matchId, innings, over) {
   return { actualRuns, actualBucket, scoredCount: pendingRes.rowCount };
 }
 
+export async function getPredictionCounts(matchId, innings, over) {
+  const result = await query(
+    `SELECT bucket, COUNT(*)::int AS count
+     FROM predictions
+     WHERE match_id = $1 AND innings = $2 AND over = $3
+     GROUP BY bucket`,
+    [matchId, Number(innings), Number(over)]
+  );
+  const counts = { "0-5": 0, "6-10": 0, "11+": 0, total: 0 };
+  for (const row of result.rows) {
+    if (counts[row.bucket] !== undefined) {
+      counts[row.bucket] = Number(row.count);
+      counts.total += Number(row.count);
+    }
+  }
+  return counts;
+}
+
 export async function getLeaderboard(matchId) {
   const result = await query(
     `SELECT u.id AS user_id,
