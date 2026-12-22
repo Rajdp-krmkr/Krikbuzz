@@ -78,10 +78,6 @@ export function StatusBanner({ loading, error, socketStatus, onReconnect, syncin
     );
   }
 
-  return (
-    <div className="status-banner live" role="status" aria-live="polite">
-      <span className="live-dot connected" aria-hidden="true" />
-      <span>Live · Ball-by-ball updates active</span>
-    </div>
-  );
+  // Live indicator now lives inside the top bar to avoid layout shift & duplicate banners.
+  return null;
 }

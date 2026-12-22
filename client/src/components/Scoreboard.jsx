@@ -71,12 +71,17 @@ export function Scoreboard({ match, scorecard, latestBall, runup }) {
 
   return (
     <div className={`scoreboard-wrap${compact ? " compact" : ""}`}>
-      {moment && (
-        <div className={`moment-banner ${moment.kind}`} role="status" aria-live="assertive">
-          <strong>{moment.label}</strong>
-          <span>{moment.sub}</span>
-        </div>
-      )}
+      {/* Fixed-height slot prevents layout shift when WICKET! / SIX! / FOUR! flashes */}
+      <div className="moment-slot">
+        {moment ? (
+          <div className={`moment-banner ${moment.kind}`} role="status" aria-live="assertive">
+            <strong>{moment.label}</strong>
+            <span>{moment.sub}</span>
+          </div>
+        ) : (
+          <div className="moment-banner idle" aria-hidden="true" />
+        )}
+      </div>
       <section className="scoreboard" aria-label="Live scoreboard">
         <div className="scoreboard-head">
           <span className="match-title">{match?.title || "IND vs AUS — Live T20"}</span>

@@ -100,6 +100,26 @@ a:focus-visible {
   border-radius: 4px;
 }
 
+.header-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background-color: #164e2a;
+  border: 1px solid #2c824a;
+  color: var(--ink-on-dark);
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.header-live-pill .live-dot.connected {
+  background-color: #4ade80;
+  width: 7px;
+  height: 7px;
+}
+
 .topbar-actions {
   display: flex;
   align-items: center;
@@ -1099,21 +1119,33 @@ a:focus-visible {
   }
 }
 
-/* Flat Big-Moment Banner (WICKET! / SIX! / FOUR!) */
+/* Fixed-height Big-Moment Slot (zero layout shift on WICKET! / SIX! / FOUR!) */
+.moment-slot {
+  height: 32px;
+  overflow: hidden;
+  background-color: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
 .moment-banner {
-  padding: 6px 14px;
+  height: 32px;
+  padding: 0 14px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  font-size: 0.86rem;
+  font-size: 0.84rem;
   font-weight: 600;
   color: var(--ink-on-dark);
-  animation: slideIn 180ms ease-out;
+  transition: background-color 180ms ease;
+}
+
+.moment-banner.idle {
+  background-color: var(--surface);
 }
 
 .moment-banner strong {
-  font-size: 0.94rem;
+  font-size: 0.9rem;
   font-weight: 900;
   letter-spacing: 0.06em;
 }

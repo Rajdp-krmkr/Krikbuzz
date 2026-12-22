@@ -361,6 +361,12 @@ export function App() {
           <div className="brand">
             <span className="brand-mark" aria-hidden="true">K</span>
             <span>Krikbuzz Live</span>
+            {socketStatus === "live" && !loading && !loadError && (
+              <span className="header-live-pill" role="status" aria-live="polite">
+                <span className="live-dot connected" aria-hidden="true" />
+                LIVE
+              </span>
+            )}
           </div>
 
           <div className="topbar-actions">
