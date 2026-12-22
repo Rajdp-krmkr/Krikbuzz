@@ -118,17 +118,6 @@ KRIKBUZZ_INTEGRATION=1 npm test
 - **Production build (`npm run build`)**: passed cleanly with zero CSS gradients and zero secret leaks in tracked files
 - **Live Render deployment (`https://krikbuzz-z3eg.onrender.com/`)**: `/api/health`, `/api/matches`, `/api/matches/demo/ask`, `wss://` (`runup` → `ball` → `commentary`), desktop `1280×800`, and mobile `390×844` verified live with zero console/network errors
 
-## Walkthrough Answers
-
-1. **How does a reconnecting fan get missed balls?**
-   The client tracks its highest received `seq` and opens `/ws?matchId=demo&since=<lastSeq>`. On connect, the hub subscribes the socket and buffers live events, queries Postgres for every ball with `seq > since` in ascending order, flushes the buffer skipping any `seq` already sent, and then switches to direct live fan-out. Zero missed balls, zero duplicates.
-
-2. **How do you stop the AI from inventing stats?**
-   "Ask the match" computes a strict JSON `facts` object from stored balls first. The LLM may only phrase those facts. A post-generation guardrail (`answerFromFacts` in `server/ask.js`) extracts every number from the candidate answer and rejects the response if any number does not exist in `facts`.
-
-3. **What breaks first at 100,000 fans?**
-   A single Node.js process saturates on WebSocket fan-out CPU/memory first. Next are Postgres writes during peak chat/prediction bursts, and then external LLM rate limits/latency (which is already decoupled from the live ball path).
-
 ## AI Usage Log
 
 - **Planning & scaffolding**: Used an AI coding assistant to draft the implementation plan, Express/WebSocket boilerplate, React UI components, and Vitest cases.
