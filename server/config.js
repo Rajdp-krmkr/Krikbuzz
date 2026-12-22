@@ -14,7 +14,8 @@ export const config = {
   adminEmail: process.env.ADMIN_EMAIL || "admin@krikbuzz.local",
   adminPassword: process.env.ADMIN_PASSWORD || "",
   fanPassword: process.env.FAN_PASSWORD || "",
-  simulatorIntervalMs: Math.max(1000, Number(process.env.SIMULATOR_INTERVAL_MS || 4000)),
+  simulatorIntervalMs: Math.max(1000, Number(process.env.SIMULATOR_INTERVAL_MS || 3000)),
+  postCommentaryDelayMs: Math.max(500, Number(process.env.POST_COMMENTARY_DELAY_MS || 3000)),
   simulatorEnabled: (process.env.SIMULATOR_ENABLED ?? "true").toLowerCase() !== "false",
   instanceId: process.env.INSTANCE_ID || "local",
 };

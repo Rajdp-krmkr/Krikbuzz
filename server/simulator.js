@@ -144,8 +144,8 @@ export function createSimulator({ hub }) {
     const balls = await getBallsSince(matchId, 0);
     const scorecard = computeScorecard(balls);
 
-    // Queue non-blocking AI commentary.
-    queueCommentary({
+    // Queue non-blocking AI commentary (returns promise settling on AI or fallback).
+    const commentaryDone = queueCommentary({
       matchId,
       ball,
       scorecard,
@@ -197,27 +197,57 @@ export function createSimulator({ hub }) {
       }
     }
 
+    // Attach so the scheduler waits for AI/fallback commentary before starting the 3s countdown.
+    Object.defineProperty(ball, "_commentaryDone", { value: commentaryDone, enumerable: false });
     return ball;
   }
 
-  function start(matchId = "demo", intervalMs = config.simulatorIntervalMs) {
+  function start(matchId = "demo", postCommentaryDelayMs = config.postCommentaryDelayMs) {
     if (timers.has(matchId)) return false;
-    const timer = setInterval(() => {
-      void bowlOneBall(matchId).catch(() => {});
-    }, intervalMs);
-    timers.set(matchId, timer);
-    console.log(`[simulator] Started for match "${matchId}" (${intervalMs}ms interval).`);
+    timers.set(matchId, { active: true, timeout: null });
+
+    const scheduleNext = (delayMs) => {
+      const entry = timers.get(matchId);
+      if (!entry || !entry.active) return;
+      entry.timeout = setTimeout(async () => {
+        if (!timers.get(matchId)?.active) return;
+        try {
+          const ball = await bowlOneBall(matchId);
+          // Wait for AI commentary (or fallback) to finish, then pause 3s before next ball.
+          if (ball?._commentaryDone) {
+            await Promise.race([
+              ball._commentaryDone,
+              new Promise((r) => setTimeout(r, 8000)),
+            ]);
+          }
+        } catch {
+          // Keep simulator loop alive after transient errors.
+        }
+        scheduleNext(postCommentaryDelayMs);
+      }, delayMs);
+    };
+
+    scheduleNext(500);
+    console.log(
+      `[simulator] Started for match "${matchId}" (${postCommentaryDelayMs}ms after commentary/fallback).`
+    );
     return true;
   }
 
   function stop(matchId) {
     if (matchId) {
-      const timer = timers.get(matchId);
-      if (timer) clearInterval(timer);
+      const entry = timers.get(matchId);
+      if (entry) {
+        entry.active = false;
+        if (entry.timeout) clearTimeout(entry.timeout);
+      }
       timers.delete(matchId);
       return;
     }
-    for (const timer of timers.values()) clearInterval(timer);
+    for (const entry of timers.values()) {
+      entry.active = false;
+      if (entry.timeout) clearTimeout(entry.timeout);
+    }
     timers.clear();
   }
 

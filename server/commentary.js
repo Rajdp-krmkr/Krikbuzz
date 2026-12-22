@@ -80,44 +80,49 @@ export function fallbackCommentary(ball, scorecard) {
 
 export function queueCommentary({ matchId, ball, scorecard, publishEvent }) {
   // Never block publishBall; run commentary generation off the hot path.
-  setImmediate(async () => {
-    let text = fallbackCommentary(ball, scorecard);
+  // Returns a promise that resolves when either AI or fallback commentary is persisted & broadcast.
+  return new Promise((resolve) => {
+    setImmediate(async () => {
+      let text = fallbackCommentary(ball, scorecard);
 
-    if (hasConfiguredLlm()) {
-      const prompt = [
-        `Ball: innings ${ball.innings}, over ${ball.over}.${ball.ballInOver}`,
-        `Bowler: ${ball.bowler}, Batsman: ${ball.batsman}`,
-        `Runs: ${ball.runs}, Extras: ${ball.extras}${ball.extraType ? ` (${ball.extraType})` : ""}, Legal: ${ball.legal}, Wicket: ${ball.wicket}`,
-        `Current score: ${scorecard.runs}/${scorecard.wickets} in ${scorecard.overs} overs`,
-      ].join("\n");
+      if (hasConfiguredLlm()) {
+        const prompt = [
+          `Ball: innings ${ball.innings}, over ${ball.over}.${ball.ballInOver}`,
+          `Bowler: ${ball.bowler}, Batsman: ${ball.batsman}`,
+          `Runs: ${ball.runs}, Extras: ${ball.extras}${ball.extraType ? ` (${ball.extraType})` : ""}, Legal: ${ball.legal}, Wicket: ${ball.wicket}`,
+          `Current score: ${scorecard.runs}/${scorecard.wickets} in ${scorecard.overs} overs`,
+        ].join("\n");
 
-      const generated = await complete({
-        system:
-          "You are an energetic, passionate Indian cricket broadcaster calling a live match. " +
-          "Write 1 to 2 lively, human sentences (max 32 words) in mostly English, naturally sprinkling 1 light Hindi cricket phrase in English script (e.g., shabaash, zabardast, kamaal, dhamaka, kadak, wah, kya shot hai, boundary ke paar). " +
-          "Bring real stadium energy. Use ONLY the provided ball data — never invent speeds, field positions, shot types you can't confirm, or extra stats.",
-        prompt,
-        maxTokens: 120,
-      });
-
-      if (generated) {
-        text = generated.replace(/^["']|["']$/g, "").replace(/\s+/g, " ").trim();
-      }
-    }
-
-    try {
-      await updateBallCommentary(matchId, ball.seq, text);
-      if (publishEvent) {
-        publishEvent(matchId, "commentary", {
-          type: "commentary",
-          matchId,
-          seq: ball.seq,
-          commentary: text,
+        const generated = await complete({
+          system:
+            "You are an energetic, passionate Indian cricket broadcaster calling a live match. " +
+            "Write 1 to 2 lively, human sentences (max 32 words) in mostly English, naturally sprinkling 1 light Hindi cricket phrase in English script (e.g., shabaash, zabardast, kamaal, dhamaka, kadak, wah, kya shot hai, boundary ke paar). " +
+            "Bring real stadium energy. Use ONLY the provided ball data — never invent speeds, field positions, shot types you can't confirm, or extra stats.",
+          prompt,
+          maxTokens: 120,
         });
+
+        if (generated) {
+          text = generated.replace(/^["']|["']$/g, "").replace(/\s+/g, " ").trim();
+        }
       }
-    } catch {
-      // Non-fatal: ball is already persisted and delivered.
-    }
+
+      try {
+        await updateBallCommentary(matchId, ball.seq, text);
+        if (publishEvent) {
+          publishEvent(matchId, "commentary", {
+            type: "commentary",
+            matchId,
+            seq: ball.seq,
+            commentary: text,
+          });
+        }
+      } catch {
+        // Non-fatal: ball is already persisted and delivered.
+      } finally {
+        resolve(text);
+      }
+    });
   });
 }
 
