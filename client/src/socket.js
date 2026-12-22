@@ -4,6 +4,28 @@ export function connectMatchSocket({ matchId, getLastSeq, onMessage, onStatus })
   let retryAttempt = 0;
   let retryTimer = null;
 
+  function clearRetry() {
+    if (retryTimer) {
+      clearTimeout(retryTimer);
+      retryTimer = null;
+    }
+  }
+
+  function closeCurrentSocket() {
+    if (!ws) return;
+    const old = ws;
+    ws = null;
+    old.onopen = null;
+    old.onmessage = null;
+    old.onclose = null;
+    old.onerror = null;
+    try {
+      old.close();
+    } catch {
+      // Already closed.
+    }
+  }
+
   function buildUrl() {
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
     const since = Math.max(0, Number(getLastSeq() || 0));
@@ -12,6 +34,14 @@ export function connectMatchSocket({ matchId, getLastSeq, onMessage, onStatus })
 
   function connect() {
     if (closedByUser) return;
+    clearRetry();
+    closeCurrentSocket();
+
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      onStatus("offline");
+      return;
+    }
+
     onStatus(retryAttempt === 0 ? "connecting" : "reconnecting");
 
     try {
@@ -21,12 +51,16 @@ export function connectMatchSocket({ matchId, getLastSeq, onMessage, onStatus })
       return;
     }
 
-    ws.onopen = () => {
+    const activeWs = ws;
+
+    activeWs.onopen = () => {
+      if (ws !== activeWs || closedByUser) return;
       retryAttempt = 0;
       onStatus("live");
     };
 
-    ws.onmessage = (event) => {
+    activeWs.onmessage = (event) => {
+      if (ws !== activeWs || closedByUser) return;
       try {
         const msg = JSON.parse(event.data);
         onMessage(msg);
@@ -35,15 +69,21 @@ export function connectMatchSocket({ matchId, getLastSeq, onMessage, onStatus })
       }
     };
 
-    ws.onclose = () => {
-      if (closedByUser) return;
+    activeWs.onclose = () => {
+      if (ws !== activeWs || closedByUser) return;
+      ws = null;
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        onStatus("offline");
+        return;
+      }
       onStatus("reconnecting");
       scheduleReconnect();
     };
 
-    ws.onerror = () => {
+    activeWs.onerror = () => {
+      if (ws !== activeWs || closedByUser) return;
       try {
-        ws.close();
+        activeWs.close();
       } catch {
         // Already closing.
       }
@@ -52,22 +92,61 @@ export function connectMatchSocket({ matchId, getLastSeq, onMessage, onStatus })
 
   function scheduleReconnect() {
     if (closedByUser) return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      onStatus("offline");
+      return;
+    }
+    clearRetry();
     const delay = Math.min(8000, 500 * Math.pow(1.6, retryAttempt));
     retryAttempt += 1;
     retryTimer = setTimeout(connect, delay);
   }
 
+  function reconnectNow() {
+    if (closedByUser) return;
+    retryAttempt = 0;
+    clearRetry();
+    connect();
+  }
+
+  function handleOnline() {
+    if (closedByUser) return;
+    reconnectNow();
+  }
+
+  function handleOffline() {
+    if (closedByUser) return;
+    clearRetry();
+    closeCurrentSocket();
+    onStatus("offline");
+  }
+
+  function handleVisibilityChange() {
+    if (closedByUser || document.visibilityState !== "visible") return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      onStatus("offline");
+      return;
+    }
+    if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
+      reconnectNow();
+    }
+  }
+
+  window.addEventListener("online", handleOnline);
+  window.addEventListener("offline", handleOffline);
+  document.addEventListener("visibilitychange", handleVisibilityChange);
+
   connect();
 
-  return () => {
-    closedByUser = true;
-    if (retryTimer) clearTimeout(retryTimer);
-    if (ws) {
-      try {
-        ws.close();
-      } catch {
-        // Ignore close errors.
-      }
-    }
+  return {
+    reconnectNow,
+    disconnect: () => {
+      closedByUser = true;
+      clearRetry();
+      closeCurrentSocket();
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    },
   };
 }

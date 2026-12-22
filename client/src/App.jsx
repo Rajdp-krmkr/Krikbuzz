@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { computeScorecard } from "../../server/scorecard.js";
 import { api, clearSession, loadSession, saveSession } from "./api.js";
 import { connectMatchSocket } from "./socket.js";
@@ -10,6 +10,18 @@ import { Leaderboard } from "./components/Leaderboard.jsx";
 import { Chat } from "./components/Chat.jsx";
 import { AskMatch } from "./components/AskMatch.jsx";
 import { AuthForm } from "./components/AuthForm.jsx";
+import { FeedSkeleton, ScoreboardSkeleton } from "./components/Skeletons.jsx";
+import {
+  BellIcon,
+  ChartIcon,
+  ChatIcon,
+  LogInIcon,
+  LogOutIcon,
+  RadioIcon,
+  RefreshIcon,
+  SearchIcon,
+  UserIcon,
+} from "./components/Icons.jsx";
 
 const MATCH_ID = "demo";
 const SEQ_STORAGE_KEY = `krikbuzz_seq_${MATCH_ID}`;
@@ -45,7 +57,10 @@ export function App() {
   const [balls, setBalls] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [socketStatus, setSocketStatus] = useState("connecting");
+  const [socketStatus, setSocketStatus] = useState(() =>
+    typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "connecting"
+  );
+  const [syncing, setSyncing] = useState(false);
   const [tab, setTab] = useState("live");
   const [session, setSession] = useState(() => loadSession());
   const [showAuth, setShowAuth] = useState(false);
@@ -64,6 +79,7 @@ export function App() {
   );
 
   const lastSeqRef = useRef(0);
+  const socketHandleRef = useRef(null);
   const alertsRef = useRef(alertsEnabled);
   alertsRef.current = alertsEnabled;
   const sessionRef = useRef(session);
@@ -72,48 +88,117 @@ export function App() {
   const scorecard = useMemo(() => enrich(computeScorecard(balls), match), [balls, match]);
   const latestBall = balls.length ? balls[balls.length - 1] : null;
 
+  const bootstrap = useCallback(async ({ isRetry = false } = {}) => {
+    if (isRetry) {
+      setSyncing(true);
+      setLoadError("");
+    }
+    try {
+      const [matchesRes, ballsRes, chatRes, lbRes] = await Promise.all([
+        api.getMatches(),
+        api.getBallsSince(MATCH_ID, 0),
+        api.getChat(MATCH_ID).catch(() => ({ messages: [] })),
+        api.getLeaderboard(MATCH_ID).catch(() => ({ leaderboard: [] })),
+      ]);
+
+      const demo = matchesRes.matches.find((m) => m.id === MATCH_ID) || matchesRes.matches[0];
+      setMatch(demo || null);
+
+      const initialBalls = ballsRes.balls || [];
+      setBalls(initialBalls);
+      const maxSeq = initialBalls.length ? initialBalls[initialBalls.length - 1].seq : readStoredSeq();
+      lastSeqRef.current = initialBalls.length ? maxSeq : 0;
+      if (lastSeqRef.current > 0) storeSeq(lastSeqRef.current);
+
+      setChatMessages(chatRes.messages || []);
+      setLeaderboard(lbRes.leaderboard || []);
+      setLoadError("");
+    } catch (err) {
+      setLoadError(err.message || "Could not load match data");
+    } finally {
+      setChatLoading(false);
+      setLeaderboardLoading(false);
+      setLoading(false);
+      setSyncing(false);
+    }
+  }, []);
+
   // Initial load (works completely logged out / in incognito).
   useEffect(() => {
-    let active = true;
+    void bootstrap();
+  }, [bootstrap]);
 
-    async function bootstrap() {
-      try {
-        const [matchesRes, ballsRes, chatRes, lbRes] = await Promise.all([
-          api.getMatches(),
-          api.getBallsSince(MATCH_ID, 0),
-          api.getChat(MATCH_ID).catch(() => ({ messages: [] })),
-          api.getLeaderboard(MATCH_ID).catch(() => ({ leaderboard: [] })),
-        ]);
-        if (!active) return;
-
-        const demo = matchesRes.matches.find((m) => m.id === MATCH_ID) || matchesRes.matches[0];
-        setMatch(demo || null);
-
-        const initialBalls = ballsRes.balls || [];
-        setBalls(initialBalls);
-        const maxSeq = initialBalls.length ? initialBalls[initialBalls.length - 1].seq : readStoredSeq();
-        lastSeqRef.current = initialBalls.length ? maxSeq : 0;
-        if (lastSeqRef.current > 0) storeSeq(lastSeqRef.current);
-
-        setChatMessages(chatRes.messages || []);
-        setChatLoading(false);
-        setLeaderboard(lbRes.leaderboard || []);
-        setLeaderboardLoading(false);
-        setLoading(false);
-      } catch (err) {
-        if (!active) return;
-        setLoadError(err.message || "Could not load match data");
-        setLoading(false);
-        setChatLoading(false);
-        setLeaderboardLoading(false);
-      }
+  // Manual soft-refresh: catch up missed balls, chat, leaderboard & re-establish WS without reloading page.
+  const handleSoftRefresh = useCallback(async () => {
+    if (loadError || balls.length === 0) {
+      await bootstrap({ isRetry: true });
+      socketHandleRef.current?.reconnectNow();
+      return;
     }
 
-    void bootstrap();
-    return () => {
-      active = false;
+    setSyncing(true);
+    try {
+      const [missedRes, chatRes, lbRes] = await Promise.all([
+        api.getBallsSince(MATCH_ID, lastSeqRef.current),
+        api.getChat(MATCH_ID).catch(() => null),
+        api.getLeaderboard(MATCH_ID).catch(() => null),
+      ]);
+
+      const missed = missedRes?.balls || [];
+      if (missed.length > 0) {
+        setBalls((prev) => {
+          const seen = new Set(prev.map((b) => b.seq));
+          const merged = [...prev];
+          for (const ball of missed) {
+            if (!seen.has(ball.seq)) {
+              merged.push(ball);
+              seen.add(ball.seq);
+            }
+          }
+          merged.sort((a, b) => a.seq - b.seq);
+          return merged;
+        });
+        const newest = missed[missed.length - 1].seq;
+        if (newest > lastSeqRef.current) {
+          lastSeqRef.current = newest;
+          storeSeq(newest);
+        }
+      }
+
+      if (chatRes?.messages) setChatMessages(chatRes.messages);
+      if (lbRes?.leaderboard) setLeaderboard(lbRes.leaderboard);
+      if (sessionRef.current?.token) {
+        api
+          .getMyPredictions(MATCH_ID, sessionRef.current.token)
+          .then((res) => setMyPredictions(res.predictions || []))
+          .catch(() => {});
+      }
+      setLoadError("");
+    } catch {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        setSocketStatus("offline");
+      }
+    } finally {
+      socketHandleRef.current?.reconnectNow();
+      setTimeout(() => setSyncing(false), 350);
+    }
+  }, [bootstrap, loadError, balls.length]);
+
+  // Recover automatically if user opened the page offline and then regained internet.
+  useEffect(() => {
+    const onOffline = () => setSocketStatus("offline");
+    const onOnline = () => {
+      if (loadError) {
+        void handleSoftRefresh();
+      }
     };
-  }, []);
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("online", onOnline);
+    return () => {
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("online", onOnline);
+    };
+  }, [loadError, handleSoftRefresh]);
 
   // Load user predictions when logged in.
   useEffect(() => {
@@ -133,11 +218,11 @@ export function App() {
     };
   }, [session]);
 
-  // Live WebSocket connection with automatic reconnect replay.
+  // Live WebSocket connection with automatic reconnect replay (no full page refresh needed).
   useEffect(() => {
     if (loading || loadError) return undefined;
 
-    const disconnect = connectMatchSocket({
+    const handle = connectMatchSocket({
       matchId: MATCH_ID,
       getLastSeq: () => lastSeqRef.current,
       onStatus: setSocketStatus,
@@ -152,7 +237,12 @@ export function App() {
             lastSeqRef.current = msg.seq;
             storeSeq(msg.seq);
           }
-          if (msg.wicket && alertsRef.current && typeof Notification !== "undefined" && Notification.permission === "granted") {
+          if (
+            msg.wicket &&
+            alertsRef.current &&
+            typeof Notification !== "undefined" &&
+            Notification.permission === "granted"
+          ) {
             new Notification("WICKET! Krikbuzz Live", {
               body: `${msg.bowler} gets ${msg.batsman} (${msg.over}.${msg.ballInOver})`,
             });
@@ -193,7 +283,11 @@ export function App() {
       },
     });
 
-    return disconnect;
+    socketHandleRef.current = handle;
+    return () => {
+      socketHandleRef.current = null;
+      handle.disconnect();
+    };
   }, [loading, loadError]);
 
   async function handleEnableAlerts() {
@@ -223,10 +317,10 @@ export function App() {
   }
 
   const tabs = [
-    { id: "live", label: "Live" },
-    { id: "predict", label: "Predict" },
-    { id: "chat", label: "Chat" },
-    { id: "ask", label: "Ask" },
+    { id: "live", label: "Live", Icon: RadioIcon },
+    { id: "predict", label: "Predict", Icon: ChartIcon },
+    { id: "chat", label: "Chat", Icon: ChatIcon },
+    { id: "ask", label: "Ask", Icon: SearchIcon },
   ];
 
   return (
@@ -239,9 +333,25 @@ export function App() {
           </div>
 
           <div className="topbar-actions">
+            <button
+              type="button"
+              className="btn-top btn-top-icon"
+              onClick={handleSoftRefresh}
+              disabled={syncing}
+              aria-label="Refresh live feed"
+              title="Refresh live feed & reconnect"
+            >
+              <RefreshIcon size={15} className={syncing ? "spin" : ""} />
+            </button>
             {typeof Notification !== "undefined" && !alertsEnabled && (
-              <button type="button" className="btn-top" onClick={handleEnableAlerts}>
-                Wicket alerts
+              <button
+                type="button"
+                className="btn-top"
+                onClick={handleEnableAlerts}
+                title="Enable wicket notifications"
+              >
+                <BellIcon size={14} />
+                <span className="hide-xs">Alerts</span>
               </button>
             )}
             {session?.user?.role === "admin" && (
@@ -251,45 +361,69 @@ export function App() {
             )}
             {session ? (
               <>
-                <span className="user-chip">{session.user.name}</span>
-                <button type="button" className="btn-top" onClick={handleLogout}>
-                  Log out
+                <span className="user-chip">
+                  <UserIcon size={13} />
+                  <span className="hide-xs">{session.user.name}</span>
+                </span>
+                <button
+                  type="button"
+                  className="btn-top"
+                  onClick={handleLogout}
+                  aria-label="Log out"
+                >
+                  <LogOutIcon size={14} />
+                  <span className="hide-xs">Log out</span>
                 </button>
               </>
             ) : (
               <button type="button" className="btn-top" onClick={() => setShowAuth(true)}>
-                Log in
+                <LogInIcon size={14} />
+                <span>Log in</span>
               </button>
             )}
           </div>
         </div>
       </header>
 
-      <StatusBanner loading={loading} error={loadError} socketStatus={socketStatus} />
+      <StatusBanner
+        loading={loading}
+        error={loadError}
+        socketStatus={socketStatus}
+        onReconnect={handleSoftRefresh}
+        syncing={syncing}
+      />
 
-      <Scoreboard match={match} scorecard={scorecard} latestBall={latestBall} runup={runup} />
+      {loading ? (
+        <ScoreboardSkeleton />
+      ) : (
+        <Scoreboard match={match} scorecard={scorecard} latestBall={latestBall} runup={runup} />
+      )}
 
       <nav className="desktop-tabs" role="tablist" aria-label="Match centre sections">
-        {tabs.map((t) => (
+        {tabs.map(({ id, label, Icon }) => (
           <button
-            key={t.id}
+            key={id}
             type="button"
             role="tab"
-            aria-selected={tab === t.id}
-            className={`desktop-tab${tab === t.id ? " active" : ""}`}
-            onClick={() => setTab(t.id)}
+            aria-selected={tab === id}
+            className={`desktop-tab${tab === id ? " active" : ""}`}
+            onClick={() => setTab(id)}
           >
-            {t.label}
+            <Icon size={15} />
+            <span>{label}</span>
           </button>
         ))}
       </nav>
 
       <main className="app-main">
-        <div className={tab === "live" ? "desktop-grid" : ""}>
+        <div key={tab} className={`tab-panel-enter ${tab === "live" ? "desktop-grid" : ""}`}>
           <div>
-            {tab === "live" && (
-              <BallFeed balls={balls} scorecard={scorecard} inningsSummary={inningsSummary} />
-            )}
+            {tab === "live" &&
+              (loading ? (
+                <FeedSkeleton />
+              ) : (
+                <BallFeed balls={balls} scorecard={scorecard} inningsSummary={inningsSummary} />
+              ))}
             {tab === "predict" && (
               <div className="desktop-grid">
                 <Predictions
@@ -338,16 +472,17 @@ export function App() {
       </main>
 
       <nav className="bottom-nav" role="tablist" aria-label="Match centre navigation">
-        {tabs.map((t) => (
+        {tabs.map(({ id, label, Icon }) => (
           <button
-            key={t.id}
+            key={id}
             type="button"
             role="tab"
-            aria-selected={tab === t.id}
-            className={`nav-tab${tab === t.id ? " active" : ""}`}
-            onClick={() => setTab(t.id)}
+            aria-selected={tab === id}
+            className={`nav-tab${tab === id ? " active" : ""}`}
+            onClick={() => setTab(id)}
           >
-            {t.label}
+            <Icon size={18} />
+            <span>{label}</span>
           </button>
         ))}
       </nav>

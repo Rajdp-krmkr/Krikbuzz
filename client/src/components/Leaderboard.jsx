@@ -1,13 +1,19 @@
+import { TrophyIcon } from "./Icons.jsx";
+import { LeaderboardSkeleton } from "./Skeletons.jsx";
+
 export function Leaderboard({ leaderboard, loading, currentUserId }) {
   return (
     <div className="card">
       <div className="card-header">
-        <h2 className="card-title">Leaderboard</h2>
+        <h2 className="card-title card-title-icon">
+          <TrophyIcon size={15} />
+          Leaderboard
+        </h2>
         <span className="muted tabular">{leaderboard.length} fans</span>
       </div>
 
       {loading ? (
-        <div className="empty-state">Loading leaderboard…</div>
+        <LeaderboardSkeleton />
       ) : leaderboard.length === 0 ? (
         <div className="empty-state">No predictions scored yet. Be the first on the board.</div>
       ) : (

@@ -27,6 +27,13 @@ function latestBadgeClass(token) {
   return "pill";
 }
 
+function momentClass(token) {
+  if (token === "W") return "header-comm moment-wicket";
+  if (token === "6") return "header-comm moment-six";
+  if (token === "4") return "header-comm moment-four";
+  return "header-comm";
+}
+
 export function Scoreboard({ match, scorecard, latestBall, runup }) {
   const currentOverNumber = Math.floor((scorecard.legalBalls || 0) / 6) + (scorecard.legalBalls > 0 && scorecard.legalBalls % 6 === 0 ? 0 : 1);
   const target = scorecard.target;
@@ -35,6 +42,7 @@ export function Scoreboard({ match, scorecard, latestBall, runup }) {
   const ballsLeft = Math.max(0, maxBalls - (scorecard.legalBalls || 0));
   const reqRate = runsNeeded !== null && ballsLeft > 0 ? ((runsNeeded / ballsLeft) * 6).toFixed(2) : null;
   const latestToken = latestBadgeToken(latestBall);
+  const scoreKey = `${scorecard.innings}-${scorecard.runs}-${scorecard.wickets}-${scorecard.legalBalls}`;
 
   return (
     <div className="scoreboard-wrap">
@@ -47,7 +55,7 @@ export function Scoreboard({ match, scorecard, latestBall, runup }) {
         <div className="score-row" aria-live="polite" aria-atomic="true">
           <div className="score-main">
             <span className="team-code">{scorecard.battingTeam || match?.battingTeam || "IND"}</span>
-            <span className="score-figure tabular">
+            <span key={scoreKey} className="score-figure tabular score-pop">
               {scorecard.runs}/{scorecard.wickets}
             </span>
             <span className="score-overs tabular">({scorecard.overs} ov)</span>
@@ -114,7 +122,7 @@ export function Scoreboard({ match, scorecard, latestBall, runup }) {
             </span>
           </div>
         ) : latestBall ? (
-          <div className="header-comm" aria-live="polite">
+          <div key={latestBall.seq} className={`${momentClass(latestToken)} comm-enter`} aria-live="polite">
             <span className={latestBadgeClass(latestToken)}>{latestToken}</span>
             <span className="header-comm-text">
               <strong className="tabular">{latestBall.over}.{latestBall.ballInOver}</strong>{" "}

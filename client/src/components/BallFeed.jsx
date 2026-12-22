@@ -62,10 +62,13 @@ export function BallFeed({ balls, scorecard, inningsSummary }) {
             <div className="empty-state">Waiting for the opening delivery…</div>
           ) : (
             <ul className="feed-list">
-              {recent.map((ball) => {
+              {recent.map((ball, idx) => {
                 const token = badgeToken(ball);
                 return (
-                  <li key={`${ball.innings}-${ball.seq}`} className="feed-item">
+                  <li
+                    key={`${ball.innings}-${ball.seq}`}
+                    className={`feed-item${idx === 0 ? " feed-item-enter" : ""}`}
+                  >
                     <span className="feed-over tabular">
                       {ball.over}.{ball.ballInOver}
                     </span>

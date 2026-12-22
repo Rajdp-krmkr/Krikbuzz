@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
+import { MicIcon, SendIcon, StopIcon } from "./Icons.jsx";
 
 const QUICK_QUESTIONS = [
   "Who is the top scorer?",
@@ -201,18 +202,19 @@ export function AskMatch({ matchId }) {
         {SpeechRecognition && (
           <button
             type="button"
-            className={`btn ${listening ? "btn-listening" : "btn-outline"}`}
+            className={`btn btn-icon ${listening ? "btn-listening" : "btn-outline"}`}
             onClick={handleVoice}
             aria-label={listening ? "Stop listening" : "Ask by voice"}
             aria-pressed={listening}
             title={listening ? "Stop listening" : "Ask by voice"}
             disabled={loading}
           >
-            {listening ? "Stop" : "Mic"}
+            {listening ? <StopIcon size={16} /> : <MicIcon size={16} />}
           </button>
         )}
         <button type="submit" className="btn btn-pitch" disabled={loading || !question.trim()}>
-          {loading ? "…" : "Ask"}
+          <SendIcon size={15} />
+          <span>{loading ? "…" : "Ask"}</span>
         </button>
       </form>
 

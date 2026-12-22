@@ -107,6 +107,10 @@ a:focus-visible {
 }
 
 .btn-top {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   background-color: #164e2a;
   color: var(--ink-on-dark);
   border: 1px solid #2c824a;
@@ -115,13 +119,30 @@ a:focus-visible {
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
+  transition: background-color 140ms ease, transform 100ms ease;
 }
 
-.btn-top:hover {
+.btn-top:hover:not(:disabled) {
   background-color: #124022;
 }
 
+.btn-top:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.btn-top:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.btn-top-icon {
+  padding: 5px 8px;
+}
+
 .user-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 0.82rem;
   font-weight: 600;
   color: var(--ink-on-dark);
@@ -130,13 +151,52 @@ a:focus-visible {
   border-radius: 4px;
 }
 
+.hide-xs {
+  display: none;
+}
+
+@media (min-width: 480px) {
+  .hide-xs {
+    display: inline;
+  }
+}
+
 /* Status Banner */
 .status-banner {
   padding: 7px 14px;
   font-size: 0.82rem;
   font-weight: 600;
   border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
   text-align: center;
+}
+
+.banner-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  border-radius: 4px;
+  border: 1px solid currentColor;
+  background-color: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.banner-btn:hover:not(:disabled) {
+  background-color: rgba(0, 0, 0, 0.06);
+}
+
+.banner-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
 }
 
 .status-banner.live {
@@ -169,6 +229,7 @@ a:focus-visible {
 
 .live-dot.connected {
   background-color: var(--pitch);
+  animation: livePulse 1.8s ease-in-out infinite;
 }
 
 /* Sticky Scoreboard */
@@ -394,6 +455,21 @@ a:focus-visible {
   background-color: var(--boundary-soft);
 }
 
+.header-comm.moment-wicket {
+  border-left-color: var(--wicket);
+  background-color: var(--wicket-soft);
+}
+
+.header-comm.moment-six {
+  border-left-color: var(--pitch);
+  background-color: var(--pitch-soft);
+}
+
+.header-comm.moment-four {
+  border-left-color: var(--boundary);
+  background-color: var(--boundary-soft);
+}
+
 .comm-pending {
   color: var(--ink-muted);
   font-weight: 500;
@@ -440,6 +516,12 @@ a:focus-visible {
   letter-spacing: 0.04em;
 }
 
+.card-title-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .muted {
   color: var(--ink-muted);
   font-size: 0.85rem;
@@ -480,8 +562,15 @@ a:focus-visible {
   grid-template-columns: 44px 30px 1fr;
   align-items: start;
   gap: 8px;
-  padding: 10px 0;
+  padding: 10px 6px;
+  margin: 0 -6px;
+  border-radius: 4px;
   border-bottom: 1px solid var(--line);
+  transition: background-color 140ms ease;
+}
+
+.feed-item:hover {
+  background-color: var(--paper);
 }
 
 .feed-item:last-child {
@@ -614,10 +703,15 @@ a:focus-visible {
   background-color: var(--surface-alt);
 }
 
+.btn-icon {
+  padding: 8px 10px;
+}
+
 .btn-listening {
   background-color: var(--wicket);
   border-color: var(--wicket);
   color: var(--ink-on-dark);
+  animation: micPulse 1.2s ease-in-out infinite;
 }
 
 .btn-listening:hover:not(:disabled) {
@@ -914,14 +1008,20 @@ a:focus-visible {
 }
 
 .nav-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
   border: none;
   background-color: transparent;
-  padding: 10px 4px;
-  font-size: 0.78rem;
+  padding: 8px 4px;
+  font-size: 0.72rem;
   font-weight: 700;
   color: var(--ink-muted);
   cursor: pointer;
   border-top: 3px solid transparent;
+  transition: color 140ms ease, background-color 140ms ease;
 }
 
 .nav-tab.active {
@@ -962,6 +1062,9 @@ a:focus-visible {
   }
 
   .desktop-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     border: none;
     background: transparent;
     padding: 10px 16px;
@@ -972,6 +1075,11 @@ a:focus-visible {
     color: var(--ink-muted);
     cursor: pointer;
     border-bottom: 3px solid transparent;
+    transition: color 140ms ease, border-color 140ms ease;
+  }
+
+  .desktop-tab:hover {
+    color: var(--ink);
   }
 
   .desktop-tab.active {
@@ -988,5 +1096,142 @@ a:focus-visible {
     grid-template-columns: 1.45fr 1fr;
     gap: 16px;
     align-items: start;
+  }
+}
+
+/* Flat Skeleton Loaders (zero gradients) */
+.skeleton {
+  background-color: #e2ddd2;
+  border-radius: 4px;
+  animation: skeletonPulse 1.3s ease-in-out infinite;
+}
+
+.skel-line {
+  height: 14px;
+}
+
+.skel-pill {
+  width: 26px;
+  height: 24px;
+  border-radius: 3px;
+}
+
+.skel-box {
+  width: 100%;
+  border-radius: 4px;
+}
+
+.skel-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.skel-row:last-child {
+  border-bottom: none;
+}
+
+/* Smooth Flat Animations */
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+.score-pop {
+  display: inline-block;
+  animation: scorePop 260ms ease-out;
+}
+
+.comm-enter {
+  animation: slideIn 240ms ease-out;
+}
+
+.feed-item-enter {
+  animation: slideIn 280ms ease-out;
+}
+
+.chat-msg-enter {
+  animation: slideIn 200ms ease-out;
+}
+
+.tab-panel-enter {
+  animation: tabFade 200ms ease-out;
+}
+
+@keyframes livePulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
+}
+
+@keyframes skeletonPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes scorePop {
+  0% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tabFade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes micPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.72;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

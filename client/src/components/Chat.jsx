@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
+import { ChatIcon, SendIcon } from "./Icons.jsx";
+import { ChatSkeleton } from "./Skeletons.jsx";
 
 function formatTime(iso) {
   if (!iso) return "";
@@ -49,19 +51,22 @@ export function Chat({ matchId, messages, loading, session, onRequireAuth }) {
   return (
     <div className="card">
       <div className="card-header">
-        <h2 className="card-title">Fan Chat</h2>
+        <h2 className="card-title card-title-icon">
+          <ChatIcon size={15} />
+          Fan Chat
+        </h2>
         <span className="muted">Moderated · 5/10s</span>
       </div>
 
       {loading ? (
-        <div className="empty-state">Loading chat…</div>
+        <ChatSkeleton />
       ) : (
         <div className="chat-list" aria-live="polite">
           {messages.length === 0 ? (
             <div className="empty-state">No messages yet. Start the banter.</div>
           ) : (
             messages.map((m) => (
-              <div key={m.id || `${m.userId}-${m.createdAt}-${m.text}`} className="chat-msg">
+              <div key={m.id || `${m.userId}-${m.createdAt}-${m.text}`} className="chat-msg chat-msg-enter">
                 <div className="chat-meta">
                   <span className="chat-name">{m.name}</span>
                   <span className="tabular">{formatTime(m.createdAt)}</span>
@@ -97,7 +102,8 @@ export function Chat({ matchId, messages, loading, session, onRequireAuth }) {
             disabled={sending}
           />
           <button type="submit" className="btn btn-pitch" disabled={sending || !text.trim()}>
-            Send
+            <SendIcon size={15} />
+            <span>Send</span>
           </button>
         </form>
       )}
