@@ -17,8 +17,16 @@ describe("chat rate limit and moderation", () => {
     expect(checkRateLimit("user-1", now + 10_001).allowed).toBe(true);
   });
 
-  it("blocks obvious abuse deterministically", () => {
+  it("blocks obvious English & Hindi slang, abbreviations, and obfuscation", () => {
     expect(matchesBlocklist("You are an idiot")).toBe(true);
-    expect(matchesBlocklist("What a cover drive from Kohli!")).toBe(false);
+    expect(matchesBlocklist("f u c k this umpire")).toBe(true);
+    expect(matchesBlocklist("stfu bro")).toBe(true);
+    expect(matchesBlocklist("kya chutiya bowling hai")).toBe(true);
+    expect(matchesBlocklist("bsdk bhenchod")).toBe(true);
+    expect(matchesBlocklist("m@d@rchod")).toBe(true);
+    expect(matchesBlocklist("tera dimag kharab hai bewakoof")).toBe(true);
+    expect(matchesBlocklist("What a classic cover drive from Kohli!")).toBe(false);
+    expect(matchesBlocklist("Pass the ball to Bumrah, tough luck there!")).toBe(false);
+    expect(matchesBlocklist("Ticket sale is live? Come on India!")).toBe(false);
   });
 });
