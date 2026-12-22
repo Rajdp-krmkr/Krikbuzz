@@ -13,6 +13,7 @@ import { AuthForm } from "./components/AuthForm.jsx";
 import { FeedSkeleton, ScoreboardSkeleton } from "./components/Skeletons.jsx";
 import { ManhattanChart } from "./components/ManhattanChart.jsx";
 import {
+  ArrowUpIcon,
   BellIcon,
   ChartIcon,
   ChatIcon,
@@ -74,6 +75,7 @@ export function App() {
   const [chatLoading, setChatLoading] = useState(true);
   const [unreadChat, setUnreadChat] = useState(0);
   const [toast, setToast] = useState("");
+  const [showTop, setShowTop] = useState(false);
   const [inningsSummary, setInningsSummary] = useState(null);
   const [runup, setRunup] = useState(null);
   const [voteUpdate, setVoteUpdate] = useState(null);
@@ -144,6 +146,13 @@ export function App() {
   useEffect(() => {
     void bootstrap();
   }, [bootstrap]);
+
+  // Show "Back to top" button when scrolled down.
+  useEffect(() => {
+    const onScroll = () => setShowTop(window.scrollY > 320);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   // Manual soft-refresh: catch up missed balls, chat, leaderboard & re-establish WS without reloading page.
   const handleSoftRefresh = useCallback(async () => {
@@ -541,6 +550,18 @@ export function App() {
         <div className="toast" role="status" aria-live="polite">
           {toast}
         </div>
+      )}
+
+      {showTop && (
+        <button
+          type="button"
+          className="scroll-top-btn"
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          aria-label="Scroll back to top"
+          title="Back to top"
+        >
+          <ArrowUpIcon size={18} />
+        </button>
       )}
 
       {showAuth && (
