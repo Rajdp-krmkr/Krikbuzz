@@ -1099,6 +1099,37 @@ a:focus-visible {
   }
 }
 
+/* Flat Big-Moment Banner (WICKET! / SIX! / FOUR!) */
+.moment-banner {
+  padding: 6px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink-on-dark);
+  animation: slideIn 180ms ease-out;
+}
+
+.moment-banner strong {
+  font-size: 0.94rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+}
+
+.moment-banner.wicket {
+  background-color: var(--wicket);
+}
+
+.moment-banner.six {
+  background-color: var(--pitch);
+}
+
+.moment-banner.four {
+  background-color: var(--boundary);
+}
+
 /* Compact Sticky Header on Scroll */
 .scoreboard-wrap.compact .scoreboard {
   padding: 8px 14px 8px;

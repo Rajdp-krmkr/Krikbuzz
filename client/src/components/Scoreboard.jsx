@@ -45,6 +45,7 @@ export function Scoreboard({ match, scorecard, latestBall, runup }) {
   const latestToken = latestBadgeToken(latestBall);
   const scoreKey = `${scorecard.innings}-${scorecard.runs}-${scorecard.wickets}-${scorecard.legalBalls}`;
   const [compact, setCompact] = useState(false);
+  const [moment, setMoment] = useState(null);
 
   useEffect(() => {
     const onScroll = () => setCompact(window.scrollY > 140);
@@ -52,8 +53,30 @@ export function Scoreboard({ match, scorecard, latestBall, runup }) {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  useEffect(() => {
+    if (!latestBall || runup) return undefined;
+    let info = null;
+    if (latestBall.wicket) {
+      info = { kind: "wicket", label: "WICKET!", sub: `${latestBall.bowler} gets ${latestBall.batsman}` };
+    } else if (latestBall.legal && latestBall.runs === 6) {
+      info = { kind: "six", label: "SIX!", sub: `${latestBall.batsman} clears the ropes` };
+    } else if (latestBall.legal && latestBall.runs === 4) {
+      info = { kind: "four", label: "FOUR!", sub: `${latestBall.batsman} finds the boundary` };
+    }
+    if (!info) return undefined;
+    setMoment(info);
+    const timer = setTimeout(() => setMoment(null), 1800);
+    return () => clearTimeout(timer);
+  }, [latestBall?.seq, latestBall?.wicket, latestBall?.runs, latestBall?.legal, runup]);
+
   return (
     <div className={`scoreboard-wrap${compact ? " compact" : ""}`}>
+      {moment && (
+        <div className={`moment-banner ${moment.kind}`} role="status" aria-live="assertive">
+          <strong>{moment.label}</strong>
+          <span>{moment.sub}</span>
+        </div>
+      )}
       <section className="scoreboard" aria-label="Live scoreboard">
         <div className="scoreboard-head">
           <span className="match-title">{match?.title || "IND vs AUS — Live T20"}</span>
