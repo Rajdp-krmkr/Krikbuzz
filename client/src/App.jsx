@@ -11,6 +11,7 @@ import { Chat } from "./components/Chat.jsx";
 import { AskMatch } from "./components/AskMatch.jsx";
 import { AuthForm } from "./components/AuthForm.jsx";
 import { FeedSkeleton, ScoreboardSkeleton } from "./components/Skeletons.jsx";
+import { ManhattanChart } from "./components/ManhattanChart.jsx";
 import {
   BellIcon,
   ChartIcon,
@@ -71,6 +72,8 @@ export function App() {
 
   const [chatMessages, setChatMessages] = useState([]);
   const [chatLoading, setChatLoading] = useState(true);
+  const [unreadChat, setUnreadChat] = useState(0);
+  const [toast, setToast] = useState("");
   const [inningsSummary, setInningsSummary] = useState(null);
   const [runup, setRunup] = useState(null);
   const [voteUpdate, setVoteUpdate] = useState(null);
@@ -84,6 +87,20 @@ export function App() {
   alertsRef.current = alertsEnabled;
   const sessionRef = useRef(session);
   sessionRef.current = session;
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  const toastTimerRef = useRef(null);
+
+  const showToast = useCallback((text) => {
+    setToast(text);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(""), 2400);
+  }, []);
+
+  const selectTab = useCallback((nextTab) => {
+    setTab(nextTab);
+    if (nextTab === "chat") setUnreadChat(0);
+  }, []);
 
   const scorecard = useMemo(() => enrich(computeScorecard(balls), match), [balls, match]);
   const latestBall = balls.length ? balls[balls.length - 1] : null;
@@ -174,15 +191,17 @@ export function App() {
           .catch(() => {});
       }
       setLoadError("");
+      showToast(missed.length > 0 ? `Synced +${missed.length} ball${missed.length === 1 ? "" : "s"}` : "Synced just now");
     } catch {
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
         setSocketStatus("offline");
       }
+      showToast("Could not refresh — check connection");
     } finally {
       socketHandleRef.current?.reconnectNow();
       setTimeout(() => setSyncing(false), 350);
     }
-  }, [bootstrap, loadError, balls.length]);
+  }, [bootstrap, loadError, balls.length, showToast]);
 
   // Recover automatically if user opened the page offline and then regained internet.
   useEffect(() => {
@@ -259,6 +278,9 @@ export function App() {
             if (msg.id && prev.some((m) => m.id === msg.id)) return prev;
             return [...prev.slice(-99), msg];
           });
+          if (tabRef.current !== "chat") {
+            setUnreadChat((c) => Math.min(99, c + 1));
+          }
         } else if (msg.type === "leaderboard") {
           setLeaderboard(msg.leaderboard || []);
           // Refresh the logged-in user's picks so Pending flips to +10/+3/+0 live.
@@ -322,6 +344,15 @@ export function App() {
     { id: "chat", label: "Chat", Icon: ChatIcon },
     { id: "ask", label: "Ask", Icon: SearchIcon },
   ];
+
+  function handleTabKeyDown(e) {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const idx = tabs.findIndex((t) => t.id === tab);
+    const delta = e.key === "ArrowRight" ? 1 : -1;
+    const next = tabs[(idx + delta + tabs.length) % tabs.length];
+    e.preventDefault();
+    selectTab(next.id);
+  }
 
   return (
     <div>
@@ -399,7 +430,7 @@ export function App() {
         <Scoreboard match={match} scorecard={scorecard} latestBall={latestBall} runup={runup} />
       )}
 
-      <nav className="desktop-tabs" role="tablist" aria-label="Match centre sections">
+      <nav className="desktop-tabs" role="tablist" aria-label="Match centre sections" onKeyDown={handleTabKeyDown}>
         {tabs.map(({ id, label, Icon }) => (
           <button
             key={id}
@@ -407,10 +438,15 @@ export function App() {
             role="tab"
             aria-selected={tab === id}
             className={`desktop-tab${tab === id ? " active" : ""}`}
-            onClick={() => setTab(id)}
+            onClick={() => selectTab(id)}
           >
             <Icon size={15} />
             <span>{label}</span>
+            {id === "chat" && unreadChat > 0 && (
+              <span className="tab-badge tabular" aria-label={`${unreadChat} unread`}>
+                {unreadChat}
+              </span>
+            )}
           </button>
         ))}
       </nav>
@@ -422,7 +458,10 @@ export function App() {
               (loading ? (
                 <FeedSkeleton />
               ) : (
-                <BallFeed balls={balls} scorecard={scorecard} inningsSummary={inningsSummary} />
+                <>
+                  <ManhattanChart balls={balls} innings={scorecard.innings || 1} />
+                  <BallFeed balls={balls} scorecard={scorecard} inningsSummary={inningsSummary} />
+                </>
               ))}
             {tab === "predict" && (
               <div className="desktop-grid">
@@ -471,7 +510,7 @@ export function App() {
         </div>
       </main>
 
-      <nav className="bottom-nav" role="tablist" aria-label="Match centre navigation">
+      <nav className="bottom-nav" role="tablist" aria-label="Match centre navigation" onKeyDown={handleTabKeyDown}>
         {tabs.map(({ id, label, Icon }) => (
           <button
             key={id}
@@ -479,13 +518,24 @@ export function App() {
             role="tab"
             aria-selected={tab === id}
             className={`nav-tab${tab === id ? " active" : ""}`}
-            onClick={() => setTab(id)}
+            onClick={() => selectTab(id)}
           >
-            <Icon size={18} />
+            <span className="nav-icon-wrap">
+              <Icon size={18} />
+              {id === "chat" && unreadChat > 0 && (
+                <span className="tab-badge-dot" aria-label={`${unreadChat} unread`} />
+              )}
+            </span>
             <span>{label}</span>
           </button>
         ))}
       </nav>
+
+      {toast && (
+        <div className="toast" role="status" aria-live="polite">
+          {toast}
+        </div>
+      )}
 
       {showAuth && (
         <AuthForm onSuccess={handleAuthSuccess} onClose={() => setShowAuth(false)} />

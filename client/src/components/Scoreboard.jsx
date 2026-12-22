@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { OverPills } from "./OverPills.jsx";
 
 function batterLine(batting, name) {
@@ -43,9 +44,16 @@ export function Scoreboard({ match, scorecard, latestBall, runup }) {
   const reqRate = runsNeeded !== null && ballsLeft > 0 ? ((runsNeeded / ballsLeft) * 6).toFixed(2) : null;
   const latestToken = latestBadgeToken(latestBall);
   const scoreKey = `${scorecard.innings}-${scorecard.runs}-${scorecard.wickets}-${scorecard.legalBalls}`;
+  const [compact, setCompact] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setCompact(window.scrollY > 140);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   return (
-    <div className="scoreboard-wrap">
+    <div className={`scoreboard-wrap${compact ? " compact" : ""}`}>
       <section className="scoreboard" aria-label="Live scoreboard">
         <div className="scoreboard-head">
           <span className="match-title">{match?.title || "IND vs AUS — Live T20"}</span>
