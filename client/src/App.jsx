@@ -65,6 +65,8 @@ export function App() {
   const lastSeqRef = useRef(0);
   const alertsRef = useRef(alertsEnabled);
   alertsRef.current = alertsEnabled;
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
 
   const scorecard = useMemo(() => enrich(computeScorecard(balls), match), [balls, match]);
   const latestBall = balls.length ? balls[balls.length - 1] : null;
@@ -168,6 +170,13 @@ export function App() {
           });
         } else if (msg.type === "leaderboard") {
           setLeaderboard(msg.leaderboard || []);
+          // Refresh the logged-in user's picks so Pending flips to +10/+3/+0 live.
+          if (sessionRef.current?.token) {
+            api
+              .getMyPredictions(MATCH_ID, sessionRef.current.token)
+              .then((res) => setMyPredictions(res.predictions || []))
+              .catch(() => {});
+          }
         } else if (msg.type === "innings_summary") {
           setInningsSummary(msg);
         } else if (msg.type === "match_reset") {
