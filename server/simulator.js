@@ -230,34 +230,60 @@ export function createSimulator({ hub }) {
     return ball;
   }
 
-  function start(matchId = "demo", postCommentaryDelayMs = config.postCommentaryDelayMs) {
+  function start(matchId = "demo") {
     if (timers.has(matchId)) return false;
     timers.set(matchId, { active: true, timeout: null });
 
-    const scheduleNext = (delayMs) => {
+    if (config.simulatorMode === "broadcast") {
+      // Optional slower watch-along mode: run-up -> ball -> wait for commentary -> pause.
+      const scheduleNext = (delayMs) => {
+        const entry = timers.get(matchId);
+        if (!entry || !entry.active) return;
+        entry.timeout = setTimeout(async () => {
+          if (!timers.get(matchId)?.active) return;
+          try {
+            const ball = await bowlOneBall(matchId, { withRunup: true });
+            if (ball?._commentaryDone) {
+              await Promise.race([
+                ball._commentaryDone,
+                new Promise((r) => setTimeout(r, 8000)),
+              ]);
+            }
+          } catch {
+            // Keep simulator loop alive after transient errors.
+          }
+          scheduleNext(config.postCommentaryDelayMs);
+        }, delayMs);
+      };
+
+      scheduleNext(500);
+      console.log(
+        `[simulator] Started for match "${matchId}" in broadcast mode (${config.postCommentaryDelayMs}ms after commentary/fallback).`
+      );
+      return true;
+    }
+
+    // Default fixed cadence (<= 3000ms per ball) — never blocks on LLM latency.
+    const intervalMs = config.simulatorIntervalMs;
+    const scheduleFixed = (delayMs) => {
       const entry = timers.get(matchId);
       if (!entry || !entry.active) return;
       entry.timeout = setTimeout(async () => {
         if (!timers.get(matchId)?.active) return;
+        const started = Date.now();
         try {
-          const ball = await bowlOneBall(matchId, { withRunup: true });
-          // Wait for AI commentary (or fallback) to finish, then pause 3s before next ball.
-          if (ball?._commentaryDone) {
-            await Promise.race([
-              ball._commentaryDone,
-              new Promise((r) => setTimeout(r, 8000)),
-            ]);
-          }
+          await bowlOneBall(matchId, { withRunup: false });
         } catch {
           // Keep simulator loop alive after transient errors.
         }
-        scheduleNext(postCommentaryDelayMs);
+        const elapsed = Date.now() - started;
+        scheduleFixed(Math.max(200, intervalMs - elapsed));
       }, delayMs);
     };
 
-    scheduleNext(500);
+    scheduleFixed(500);
     console.log(
-      `[simulator] Started for match "${matchId}" (${postCommentaryDelayMs}ms after commentary/fallback).`
+      `[simulator] Started for match "${matchId}" in fixed mode (${intervalMs}ms interval, non-blocking AI).`
     );
     return true;
   }
