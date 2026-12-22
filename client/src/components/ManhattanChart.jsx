@@ -18,16 +18,21 @@ export function ManhattanChart({ balls, innings }) {
     return [...map.values()].sort((a, b) => a.over - b.over);
   }, [balls, innings]);
 
-  if (overs.length < 2) return null;
+  if (overs.length === 0) return null;
 
   const maxRuns = Math.max(10, ...overs.map((o) => o.runs));
+  const currentOver = overs[overs.length - 1];
   const active =
     selectedOver !== null
-      ? overs.find((o) => o.over === selectedOver) || overs[overs.length - 1]
-      : overs[overs.length - 1];
+      ? overs.find((o) => o.over === selectedOver) || currentOver
+      : currentOver;
 
   return (
-    <div className="card manhattan-card" aria-label={`Innings ${innings} runs per over chart`}>
+    <div
+      className="card manhattan-card"
+      aria-label={`Innings ${innings} runs per over chart`}
+      onMouseLeave={() => setSelectedOver(null)}
+    >
       <div className="card-header" style={{ marginBottom: 8, paddingBottom: 6 }}>
         <h2 className="card-title">Runs Per Over</h2>
         <span className="muted tabular" style={{ fontWeight: 600 }}>
