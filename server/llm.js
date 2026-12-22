@@ -1,9 +1,9 @@
 import { config } from "./config.js";
 
 const DEFAULT_MODELS = {
-  groq: "llama-3.1-8b-instant",
-  gemini: "gemini-2.0-flash",
-  openrouter: "meta-llama/llama-3.1-8b-instruct:free",
+  groq: "openai/gpt-oss-20b",
+  gemini: "gemini-3.8-flash",
+  openrouter: "nvidia/nemotron-3.5-lightning:free",
 };
 
 function buildProviderChain() {
@@ -37,7 +37,7 @@ async function callOpenAICompatible({ url, apiKey, model, system, prompt, maxTok
     body: JSON.stringify({
       model,
       temperature: 0.2,
-      max_tokens: maxTokens,
+      max_tokens: Math.max(maxTokens, 320),
       messages: [
         ...(system ? [{ role: "system", content: system }] : []),
         { role: "user", content: prompt },
