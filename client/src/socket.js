@@ -3,6 +3,9 @@ export function connectMatchSocket({ matchId, getLastSeq, onMessage, onStatus })
   let closedByUser = false;
   let retryAttempt = 0;
   let retryTimer = null;
+  let watchdogTimer = null;
+  let lastActivityAt = Date.now();
+  const STALE_MS = 10_000;
 
   function clearRetry() {
     if (retryTimer) {
@@ -56,11 +59,13 @@ export function connectMatchSocket({ matchId, getLastSeq, onMessage, onStatus })
     activeWs.onopen = () => {
       if (ws !== activeWs || closedByUser) return;
       retryAttempt = 0;
+      lastActivityAt = Date.now();
       onStatus("live");
     };
 
     activeWs.onmessage = (event) => {
       if (ws !== activeWs || closedByUser) return;
+      lastActivityAt = Date.now();
       try {
         const msg = JSON.parse(event.data);
         onMessage(msg);
@@ -136,6 +141,22 @@ export function connectMatchSocket({ matchId, getLastSeq, onMessage, onStatus })
   window.addEventListener("offline", handleOffline);
   document.addEventListener("visibilitychange", handleVisibilityChange);
 
+  // Detect half-open dead Wi-Fi sockets where TCP hasn't emitted `close` yet.
+  watchdogTimer = setInterval(() => {
+    if (closedByUser) return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      clearRetry();
+      closeCurrentSocket();
+      onStatus("offline");
+      return;
+    }
+    if (ws && ws.readyState === WebSocket.OPEN && Date.now() - lastActivityAt > STALE_MS) {
+      lastActivityAt = Date.now();
+      onStatus("reconnecting");
+      connect();
+    }
+  }, 3000);
+
   connect();
 
   return {
@@ -143,6 +164,10 @@ export function connectMatchSocket({ matchId, getLastSeq, onMessage, onStatus })
     disconnect: () => {
       closedByUser = true;
       clearRetry();
+      if (watchdogTimer) {
+        clearInterval(watchdogTimer);
+        watchdogTimer = null;
+      }
       closeCurrentSocket();
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
