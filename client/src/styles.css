@@ -614,6 +614,16 @@ a:focus-visible {
   background-color: var(--surface-alt);
 }
 
+.btn-listening {
+  background-color: var(--wicket);
+  border-color: var(--wicket);
+  color: var(--ink-on-dark);
+}
+
+.btn-listening:hover:not(:disabled) {
+  background-color: #911b12;
+}
+
 .btn-small {
   padding: 5px 10px;
   font-size: 0.78rem;
