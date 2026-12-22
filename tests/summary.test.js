@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { fallbackHighlights } from "../server/commentary.js";
+import { fallbackHighlights, generateRunupLine } from "../server/commentary.js";
 
 describe("innings summary", () => {
   it("returns 3 factual highlights from stored balls", () => {
@@ -13,5 +13,18 @@ describe("innings summary", () => {
     expect(highlights.join(" ")).toContain("Rohit");
     expect(highlights.join(" ")).toContain("Hazlewood");
     expect(highlights.join(" ")).toContain("Over 1");
+  });
+
+  it("generates spoiler-free run-up commentary naming bowler and batsman", () => {
+    const line = generateRunupLine({
+      bowler: "Hardik Pandya",
+      batsman: "Virat Kohli",
+      over: 17,
+      innings: 2,
+      seed: 3,
+    });
+    expect(line).toContain("Hardik Pandya");
+    expect(line).toContain("Virat Kohli");
+    expect(line).not.toMatch(/\b(SIX|FOUR|OUT|WICKET)\b/i);
   });
 });

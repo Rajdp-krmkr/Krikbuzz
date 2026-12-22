@@ -27,7 +27,7 @@ function latestBadgeClass(token) {
   return "pill";
 }
 
-export function Scoreboard({ match, scorecard, latestBall }) {
+export function Scoreboard({ match, scorecard, latestBall, runup }) {
   const currentOverNumber = Math.floor((scorecard.legalBalls || 0) / 6) + (scorecard.legalBalls > 0 && scorecard.legalBalls % 6 === 0 ? 0 : 1);
   const target = scorecard.target;
   const runsNeeded = target ? Math.max(0, target - scorecard.runs) : null;
@@ -105,7 +105,15 @@ export function Scoreboard({ match, scorecard, latestBall }) {
 
         <OverPills tokens={scorecard.thisOver || []} overNumber={currentOverNumber} />
 
-        {latestBall && (
+        {runup ? (
+          <div className="header-comm header-comm-runup" aria-live="polite">
+            <span className="pill runup">LIVE</span>
+            <span className="header-comm-text">
+              <strong className="tabular">{runup.over}.{runup.ballInOver}</strong>{" "}
+              {runup.text}
+            </span>
+          </div>
+        ) : latestBall ? (
           <div className="header-comm" aria-live="polite">
             <span className={latestBadgeClass(latestToken)}>{latestToken}</span>
             <span className="header-comm-text">
@@ -119,7 +127,7 @@ export function Scoreboard({ match, scorecard, latestBall }) {
               )}
             </span>
           </div>
-        )}
+        ) : null}
       </section>
     </div>
   );

@@ -2,7 +2,7 @@ import { config } from "./config.js";
 import { computeScorecard } from "./scorecard.js";
 import { getBallsSince, getMatch, insertBall, resetMatch } from "./balls.js";
 import { scoreOver, getLeaderboard } from "./predictions.js";
-import { queueCommentary, queueInningsSummary } from "./commentary.js";
+import { queueCommentary, queueInningsSummary, generateRunupLine } from "./commentary.js";
 
 const TEAMS = {
   India: {
@@ -72,7 +72,9 @@ export function createSimulator({ hub }) {
     return state;
   }
 
-  async function bowlOneBall(matchId) {
+  let runupCounter = 0;
+
+  async function bowlOneBall(matchId, { withRunup = false } = {}) {
     let state = stateByMatch.get(matchId);
     if (!state) {
       state = await hydrateState(matchId);
@@ -98,6 +100,32 @@ export function createSimulator({ hub }) {
 
     const batsman = batters[state.strikerIdx % batters.length];
     const bowler = bowlers[state.over % bowlers.length];
+
+    if (withRunup && config.runupDelayMs > 0) {
+      runupCounter += 1;
+      const runupText = generateRunupLine({
+        bowler,
+        batsman,
+        over: state.over,
+        innings: state.innings,
+        seed: runupCounter + state.totalLegal,
+      });
+      hub.publishEvent(matchId, "runup", {
+        type: "runup",
+        matchId,
+        innings: state.innings,
+        over: state.over,
+        ballInOver: state.legalInOver + 1,
+        bowler,
+        batsman,
+        text: runupText,
+      });
+      // Brief natural tension beat before the ball result lands.
+      const jitter = Math.floor(Math.random() * 500);
+      await new Promise((r) => setTimeout(r, config.runupDelayMs + jitter));
+      if (!timers.get(matchId)?.active) return null;
+    }
+
     const outcome = pickOutcome();
     const ballInOver = outcome.legal ? state.legalInOver + 1 : state.legalInOver;
 
@@ -212,7 +240,7 @@ export function createSimulator({ hub }) {
       entry.timeout = setTimeout(async () => {
         if (!timers.get(matchId)?.active) return;
         try {
-          const ball = await bowlOneBall(matchId);
+          const ball = await bowlOneBall(matchId, { withRunup: true });
           // Wait for AI commentary (or fallback) to finish, then pause 3s before next ball.
           if (ball?._commentaryDone) {
             await Promise.race([

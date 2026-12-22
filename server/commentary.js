@@ -6,6 +6,42 @@ function pick(options, seed) {
   return options[Math.abs(seed) % options.length];
 }
 
+// Spoiler-free pre-ball broadcast lead-in shown before the delivery outcome is revealed.
+export function generateRunupLine({ bowler, batsman, over = 0, innings = 1, seed = 0 }) {
+  const baseLines = [
+    `${bowler} turns at the top of his mark — steaming in to ${batsman}!`,
+    `Chalo, next ball! ${bowler} sprints in to ${batsman}, stadium buzzing!`,
+    `Eyes locked between ${bowler} and ${batsman}. Here comes the next delivery…`,
+    `${bowler} runs in hard to ${batsman}. Tension building on every ball!`,
+    `Crowd finds its voice as ${bowler} charges in to face ${batsman}.`,
+    `All quiet for a split second… ${bowler} ready to deliver to ${batsman}!`,
+    `${bowler} adjusts his grip and sets off toward ${batsman}. Dekhte hain kya hota hai!`,
+    `Back to the mark, big breath — ${bowler} moving in briskly to ${batsman}!`,
+  ];
+
+  const deathLines = [
+    `Death overs pressure! ${bowler} steaming in to ${batsman}, every run counts now!`,
+    `High-voltage moment! ${bowler} charges in to ${batsman} — hearts racing!`,
+  ];
+
+  const powerplayLines = [
+    `Powerplay energy! ${bowler} runs in sharply to ${batsman}, field up!`,
+    `Early fireworks possible — ${bowler} strides in to ${batsman}!`,
+  ];
+
+  const chaseLines = [
+    `Chase on! ${bowler} sets off to ${batsman}, crucial delivery coming up!`,
+    `Under the lights in the chase — ${bowler} powering in to ${batsman}!`,
+  ];
+
+  let pool = baseLines;
+  if (over >= 16) pool = [...baseLines, ...deathLines];
+  else if (over < 6) pool = [...baseLines, ...powerplayLines];
+  if (innings === 2) pool = [...pool, ...chaseLines];
+
+  return pick(pool, seed);
+}
+
 export function fallbackCommentary(ball, scorecard) {
   const score = scorecard ? ` ${scorecard.runs}/${scorecard.wickets} (${scorecard.overs}).` : "";
   const seed = Number(ball.seq || 0);

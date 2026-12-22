@@ -57,6 +57,7 @@ export function App() {
   const [chatMessages, setChatMessages] = useState([]);
   const [chatLoading, setChatLoading] = useState(true);
   const [inningsSummary, setInningsSummary] = useState(null);
+  const [runup, setRunup] = useState(null);
   const [alertsEnabled, setAlertsEnabled] = useState(
     () => typeof Notification !== "undefined" && Notification.permission === "granted"
   );
@@ -153,10 +154,13 @@ export function App() {
               body: `${msg.bowler} gets ${msg.batsman} (${msg.over}.${msg.ballInOver})`,
             });
           }
+        } else if (msg.type === "runup") {
+          setRunup(msg);
         } else if (msg.type === "commentary") {
           setBalls((prev) =>
             prev.map((b) => (b.seq === msg.seq ? { ...b, commentary: msg.commentary } : b))
           );
+          setRunup(null);
         } else if (msg.type === "chat") {
           setChatMessages((prev) => {
             if (msg.id && prev.some((m) => m.id === msg.id)) return prev;
@@ -170,6 +174,7 @@ export function App() {
           setBalls([]);
           setInningsSummary(null);
           setMyPredictions([]);
+          setRunup(null);
           lastSeqRef.current = 0;
           storeSeq(0);
         }
@@ -250,7 +255,7 @@ export function App() {
 
       <StatusBanner loading={loading} error={loadError} socketStatus={socketStatus} />
 
-      <Scoreboard match={match} scorecard={scorecard} latestBall={latestBall} />
+      <Scoreboard match={match} scorecard={scorecard} latestBall={latestBall} runup={runup} />
 
       <nav className="desktop-tabs" role="tablist" aria-label="Match centre sections">
         {tabs.map((t) => (
