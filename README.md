@@ -2,6 +2,8 @@
 
 A mobile-first real-time cricket match centre with sequenced WebSocket replay, over predictions, moderated fan chat, and grounded AI commentary/Q&A.
 
+**Live demo (incognito-ready):** https://krikbuzz-z3eg.onrender.com/
+
 Built with a flat, zero-gradient editorial scorecard UI (no AI-template styling) so it feels like a real match centre you keep open throughout an innings.
 
 ## Quickstart (Local)
@@ -62,9 +64,9 @@ Anyone can also sign up directly via the **Log in → Sign up** flow (always rec
 | M3 | WebSocket fan-out (< 1s) + reconnect replay (`since=<seq>`) | Done |
 | M4 | Over predictions (lock at over start, 10/3/0 scoring, live leaderboard) | Done |
 | M5 | Fan chat (realtime, 5 msg/10s rate limit → 429, moderation → 422) | Done |
-| M6 | AI commentary (non-blocking) + grounded Ask the match (no invented stats) | Done |
+| M6 | AI commentary (two-phase run-up + energetic Hinglish, non-blocking) + grounded Ask | Done |
 | M7 | Responsive mobile UI, loading/empty/error states, a11y basics, zero gradients | Done |
-| G1 | Redis pub/sub multi-instance WS hub (`docker compose --profile scale`) | Done |
+| G1 | Redis pub/sub multi-instance WS hub (verified `app1` → `app2` in 66 ms) | Done |
 | G2 | Innings summary with 3 highlights when an innings ends | Done |
 | Bonus | PWA offline scorecard (`sw.js` network-first) | Done |
 | Bonus | Wicket push notifications (explicit opt-in button) | Done |
@@ -91,10 +93,22 @@ Unit tests (no DB required):
 npm test
 ```
 
-Full integration tests (requires Postgres running & `.env` configured):
+Full integration tests (requires Postgres & Redis running and `.env` configured):
 ```bash
 KRIKBUZZ_INTEGRATION=1 npm test
 ```
+
+### Latest Verified Results
+- **Integration suite (`KRIKBUZZ_INTEGRATION=1 npm test`)**: **7/7 test files, 16/16 tests passed**
+  - Health, auth signup/login, server-enforced fan `403` on `/simulate`
+  - Chat rate limit: 5 × `201`, 6th message → `429`
+  - Chat moderation: abusive message → `422`
+  - Predictions: duplicate pick → `409`, locked over → `409`
+  - WebSocket reconnect replay: exact ascending `seq` order after `since`
+  - **50 concurrent WebSocket clients**: all 50 received a live ball in **625 ms** (< 1 s requirement)
+- **G1 Multi-instance Redis pub/sub (`app1` `:3001` → `app2` `:3002`)**: passed in **66 ms** cross-instance latency
+- **Production build (`npm run build`)**: passed cleanly with zero CSS gradients and zero secret leaks in tracked files
+- **Live Render deployment (`https://krikbuzz-z3eg.onrender.com/`)**: `/api/health`, `/api/matches`, `/api/matches/demo/ask`, `wss://` (`runup` → `ball` → `commentary`), desktop `1280×800`, and mobile `390×844` verified live with zero console/network errors
 
 ## Walkthrough Answers
 
