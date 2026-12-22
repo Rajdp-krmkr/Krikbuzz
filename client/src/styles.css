@@ -1123,19 +1123,19 @@ a:focus-visible {
 
 /* Fixed-height Big-Moment Slot (zero layout shift on WICKET! / SIX! / FOUR!) */
 .moment-slot {
-  height: 32px;
+  height: 24px;
   overflow: hidden;
   background-color: var(--surface);
 }
 
 .moment-banner {
-  height: 32px;
-  padding: 0 14px;
+  height: 24px;
+  padding: 0 12px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  font-size: 0.84rem;
+  font-size: 0.78rem;
   font-weight: 600;
   color: var(--ink-on-dark);
   transition: background-color 180ms ease;
@@ -1146,7 +1146,7 @@ a:focus-visible {
 }
 
 .moment-banner strong {
-  font-size: 0.9rem;
+  font-size: 0.82rem;
   font-weight: 900;
   letter-spacing: 0.06em;
 }
@@ -1424,5 +1424,90 @@ a:focus-visible {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Mobile-only compact sticky header (~185px instead of 355px) */
+@media (max-width: 899px) {
+  .scoreboard {
+    padding: 4px 12px 7px;
+  }
+
+  .scoreboard-head {
+    margin-bottom: 1px;
+  }
+
+  .match-title {
+    font-size: 0.7rem;
+  }
+
+  .team-code {
+    font-size: 0.88rem;
+  }
+
+  .score-figure {
+    font-size: 1.55rem;
+  }
+
+  .score-overs {
+    font-size: 0.86rem;
+  }
+
+  .score-row {
+    gap: 4px 8px;
+  }
+
+  .score-meta {
+    gap: 8px;
+    font-size: 0.74rem;
+  }
+
+  .chase-line {
+    margin-top: 2px;
+    font-size: 0.75rem;
+  }
+
+  .crease-strip {
+    margin-top: 5px;
+    padding-top: 5px;
+    gap: 2px 10px;
+    font-size: 0.75rem;
+  }
+
+  .crease-batters {
+    gap: 2px 10px;
+  }
+
+  .over-pills-row {
+    margin-top: 5px;
+    gap: 6px;
+  }
+
+  .over-pills-row .pill {
+    min-width: 22px;
+    height: 20px;
+    padding: 0 5px;
+    font-size: 0.72rem;
+  }
+
+  .header-comm {
+    margin-top: 6px;
+    padding: 5px 8px;
+    gap: 7px;
+    font-size: 0.84rem;
+    line-height: 1.28;
+  }
+
+  .header-comm .pill {
+    min-width: 22px;
+    height: 20px;
+    font-size: 0.72rem;
+  }
+
+  .header-comm-text {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
 }
